@@ -2,6 +2,8 @@
 const Corrida = (() => {
   const cv = document.getElementById('cv-jogo'), g = cv.getContext('2d'), videoJogo = document.getElementById('video-jogo');
   const CW = 1672, CH = 941, FLOOR = 650, HITX = 420, PX = 270, VEL = 780;
+  const INGREDIENTES_ANTES_DO_BOSS = 14;
+  const INTERVALO_ATAQUE_BOSS = 3.35, INTERVALO_MINIMO_BOSS = 2.25, ACELERACAO_POR_DESVIO = .22;
   const BPM = 128, SPB = 60 / BPM; let JAN = 0.14, PERF = 0.07, dificuldadeJogo = 'normal', musicaJogo = 0;
   const PADROES = [ [[0,0],[2,0]], [[0,0],[1,0],[2,0],[3,0]], [[0,0],[1,1],[2,0],[3,1]],
     [[0,0],[1,0],[1.5,1],[2,0],[3,1],[3.5,1]], [[0,1],[.5,0],[1,1],[2,0],[2.5,1],[3,0]],
@@ -9,9 +11,10 @@ const Corrida = (() => {
   const SEQ = [0,0,1,1,2,2,3,3,1,2,4,4,3,5,4,5,2,3,4,5,1,1,5,5,4,4,3,5,5,5,5,1];
   const FIM = (4 + SEQ.length * 4) * SPB + 1.5;
 
-  let ac, T0, rodando = false, pausado = false, fimTela = null, auto = false, raf = 0, timer = 0, proxStep = 0, pontuacaoRegistrada = false;
-  let notas, efeitos, popups, placar, bgPronto, plataformaJogo = null, mapaCarregado = false, poses = null, posesId = '', hurtT = -9, ataque = { t: -9, lane: 0 }, movimentoMapa = { x:0 }, mapaTween = null;
-  let spriteScore = null, spriteVida = null, spritePausa = null, spriteCombo = null, spritesIngredientes = [], spritesOverlay = {};
+  let ac, T0, rodando = false, pausado = false, fimTela = null, auto = false, raf = 0, timer = 0, proxStep = 0, pontuacaoRegistrada = false, faixaJogador = 0, inicioPuloBoss = -9;
+  let notas, efeitos, popups, placar, bgPronto, plataformaJogo = null, mapaCarregado = false, poses = null, posesId = '', hurtT = -9, ataque = { t: -9, lane: 0 }, movimentoMapa = { x:0 }, mapaTween = null, videoTransicao = null;
+  let spriteScore = null, spriteVida = null, spritePausa = null, spriteCombo = null, spritePonteChocolate = null, spriteJanelasChocolate = null, spriteVidaChocolate = null, spritePonteDificil = null, spriteJanelasDificil = null, spriteVidaDificil = null, spritesIngredientes = [], spritesOverlay = {};
+  let bossSprites = { idle:[], dano:[], derrota:[], ataque:[], pulo:[] }, poderesBoss = {}, spriteVidaBoss = null, boss = null, tirosBoss = [];
   const PERSONAGENS = {
     jacky: { pasta: 'jacky_sprites_png/quadro_uniforme', prefixo: 'jacky', idle: 1, run: [15, 16, 18, 20], kick: 22, hurt: 8, jump: 16 },
     chocospeed: { pasta: 'ChocoSpeed_sprites_png', prefixo: 'chocospeed', idle: 1, run: [8, 9, 10, 11], kick: 20, hurt: 32, jump: 15 },
@@ -60,6 +63,22 @@ const Corrida = (() => {
     ctx.drawImage(bruto, sx, sy, sw, sh, (frame.width - dw) / 2, frame.height - dh, dw, dh);
     return frame;
   }
+  function prepararQuadroBoss(im) {
+    if (!im) return null;
+    const w = im.naturalWidth || im.width, h = im.naturalHeight || im.height;
+    const src = document.createElement('canvas'); src.width = w; src.height = h;
+    const sx = src.getContext('2d', { willReadFrequently:true }); sx.drawImage(im, 0, 0);
+    const pixels = sx.getImageData(0, 0, w, h).data;
+    let minX=w, minY=h, maxX=-1, maxY=-1;
+    for (let y=0; y<h; y++) for (let x=0; x<w; x++) if (pixels[(y*w+x)*4+3] > 18) { minX=Math.min(minX,x); minY=Math.min(minY,y); maxX=Math.max(maxX,x); maxY=Math.max(maxY,y); }
+    if (maxX < minX) return im;
+    const pad=4; minX=Math.max(0,minX-pad); minY=Math.max(0,minY-pad); maxX=Math.min(w-1,maxX+pad); maxY=Math.min(h-1,maxY+pad);
+    const sw=maxX-minX+1, sh=maxY-minY+1, frame=document.createElement('canvas'); frame.width=220; frame.height=220;
+    const ctx=frame.getContext('2d'), scale=Math.min(194/sw,194/sh), dw=sw*scale, dh=sh*scale;
+    ctx.imageSmoothingEnabled=true; ctx.imageSmoothingQuality='high';
+    ctx.drawImage(im,minX,minY,sw,sh,(220-dw)/2,214-dh,dw,dh);
+    return frame;
+  }
   function carregarPoses() {
     const id = localStorage.getItem('personagemEscolhido') || 'jacky';
     if (poses && posesId === id) return Promise.resolve();
@@ -80,10 +99,19 @@ const Corrida = (() => {
   }
 
   function novoJogo() {
-    notas = []; efeitos = []; popups = [];
+    notas = []; efeitos = []; popups = []; tirosBoss = []; boss = { ativo:false, ingredientesDerrotados:0, hp:18, hpVisual:18, hpMax:18, derrotadoEm:null, proximoDano:-1, proximoAtaque:0, intervaloAtaque:INTERVALO_ATAQUE_BOSS, dispararEm:0, lane:0, posicao:0, desvioDe:0, desvioAte:-1, desvioInicio:-1, desvioAnim:null, puloValor:null, avisoAte:0, avisoEscala:1, ataqueInicio:-1, ultimoTiro:-1, xAtual:1250, yAtual:510 };
+    videoTransicao = null;
+    const videoInicial = dificuldadeJogo === 'normal' ? 'img/syncolatie_fundo_chocolate.mp4' : 'img/fundo_janela.mp4';
+    if (videoJogo && videoJogo.getAttribute('src') !== videoInicial) { videoJogo.src=videoInicial; videoJogo.load(); videoJogo.play().catch(()=>{}); }
     SEQ.forEach((p, bar) => PADROES[p].forEach(([b, lane], i) => { if (dificuldadeJogo === 'facil' && (i + bar) % 3 === 2) return; const t = (4 + bar * 4 + b) * SPB; notas.push({ t, lane, feito: false }); if (dificuldadeJogo === 'dificil' && i % 2 === 1 && t + SPB / 2 < (4 + SEQ.length * 4) * SPB) notas.push({ t: t + SPB / 2, lane: 1 - lane, feito: false }); }));
     placar = { score: 0, combo: 0, maxCombo: 0, hp: 250, fever: 0, perfect: 0, great: 0, miss: 0 };
-    fimTela = null; pausado = false; proxStep = 0; pontuacaoRegistrada = false; hurtT = -9; ataque = { t: -9, lane: 0 };
+    fimTela = null; pausado = false; proxStep = 0; pontuacaoRegistrada = false; hurtT = -9; ataque = { t: -9, lane: 0 }; faixaJogador = 0; inicioPuloBoss=-9;
+  }
+  function trocarVideoDeFundo(src,t) {
+    let quadroAnterior=null;
+    if(videoJogo && videoJogo.readyState>=2){quadroAnterior=document.createElement('canvas');quadroAnterior.width=CW;quadroAnterior.height=CH;try{quadroAnterior.getContext('2d').drawImage(videoJogo,0,0,CW,CH);}catch{quadroAnterior=null;}}
+    videoTransicao=quadroAnterior?{quadro:quadroAnterior,inicio:t}:null;
+    videoJogo.src=src;videoJogo.load();videoJogo.play().catch(()=>{});
   }
   const tempo = () => ac.currentTime - T0;
 
@@ -126,7 +154,8 @@ const Corrida = (() => {
     const pixels = x.getImageData(0, 0, c.width, c.height), d = pixels.data;
     for (let i = 0; i < d.length; i += 4) {
       const maior = Math.max(d[i], d[i + 1], d[i + 2]), menor = Math.min(d[i], d[i + 1], d[i + 2]);
-      if (maior - menor < 14 && menor > 180) d[i + 3] = 0;
+      const azulQuadriculado = d[i + 2] - d[i] > 8 && d[i + 1] - d[i] > 4 && d[i + 2] - d[i] < 58 && maior - menor < 52;
+      if ((maior - menor < 20 && menor > 150) || azulQuadriculado) d[i + 3] = 0;
     }
     x.putImageData(pixels, 0, 0); return c;
   }
@@ -153,18 +182,37 @@ const Corrida = (() => {
     'perfeito.png', 'great.png', 'miss.png', 'selo_S.png', 'selo_A.png', 'selo_B.png', 'selo_C.png'
   ];
   async function carregarFundo() {
-    const [arcos, plataforma, score, vida, pausa, combo, ingredientes, overlay] = await Promise.all([
+    const [arcos, plataforma, score, vida, pausa, combo, ingredientes, overlay, ponteChocolate, vidaChocolate, janelasChocolate, ponteDificil, vidaDificil, janelasDificil] = await Promise.all([
       carregarSprite('img/Arcos%20de%20Doces%20com%20Janelas%20Transparentes.png.png'),
       carregarImagem('img/Ponte%20de%20Bolo%20Rosa%20com%20Cora%C3%A7%C3%B5es.png'),
       carregarSprite('img/01_painel_score.png'), carregarSprite('img/Barra%20de%20Vida%20Doce%20com%20Cora%C3%A7%C3%B5es.png'), carregarSprite('img/03_botao_pause.png'),
       carregarSprite('img/Efeito%20Combo%20Candy%20Pastel.png'),
       Promise.all(ARQUIVOS_INGREDIENTES.map(nome => carregarSprite('img/' + encodeURIComponent(nome)))),
-      Promise.all(ARQUIVOS_OVERLAY.map(nome => carregarSprite('img/' + encodeURIComponent(nome))))
+      Promise.all(ARQUIVOS_OVERLAY.map(nome => carregarSprite('img/' + encodeURIComponent(nome)))),
+      carregarSprite('img/mapanormalponte.png'),
+      carregarSprite('img/barradevidanormal.png'),
+      carregarImagem('img/mapanormaljanelas.png'),
+      carregarSprite('img/mapadificilponte.png'),
+      carregarSprite('img/barradevidadificl-limpa.png'),
+      carregarSprite('img/mapadificiljanelas-limpa.png')
     ]);
     spriteScore = score; spriteVida = vida; spritePausa = pausa; spriteCombo = combo;
     spritesIngredientes = ingredientes.filter(Boolean);
     spritesOverlay = Object.fromEntries(ARQUIVOS_OVERLAY.map((nome, i) => [nome, overlay[i]]));
-    plataformaJogo = plataforma;
+    const carregarGrupo = (pasta, prefixo, quantidade) => Promise.all(Array.from({length:quantidade}, (_,i) => carregarSprite(`img/boss_sprites/frames_uniformes/${pasta}/${prefixo}_${String(i+1).padStart(2,'0')}.png`))).then(frames => frames.filter(Boolean).map(prepararQuadroBoss));
+    const [idleBoss, danoBoss, derrotaBoss, ataqueBoss, puloBoss, heartShot, starShot, donutShot, heartBoom, starBoom, donutBoom, vidaBoss, bossCakeShot, bossSprinkleShot, bossImpact] = await Promise.all([
+      carregarGrupo('idle','idle',5), carregarGrupo('dano','dano',3), carregarGrupo('derrota_desmoronando','derrota_desmoronando',7), carregarGrupo('ataque1_rajada','ataque1_rajada',4), carregarGrupo('pulo','pulo',4),
+      carregarSprite('img/ataque_ao_bolo/tiro_coracao.png'), carregarSprite('img/ataque_ao_bolo/estrela_disparo.png'), carregarSprite('img/ataque_ao_bolo/donut_disparo.png'),
+      carregarSprite('img/ataque_ao_bolo/coracao_explosao.png'), carregarSprite('img/ataque_ao_bolo/estrela_explosao.png'), carregarSprite('img/ataque_ao_bolo/donut_explosao.png'),
+      carregarSprite('img/barradevidaboss.png'),
+      carregarSprite('img/boss_sprites/recortes/projeteis_efeitos/bolo_medio.png'),
+      carregarSprite('img/boss_sprites/recortes/projeteis_efeitos/granulado.png'),
+      carregarSprite('img/boss_sprites/recortes/projeteis_efeitos/efeito_explosao.png')
+    ]);
+    bossSprites = { idle:idleBoss, dano:danoBoss, derrota:derrotaBoss, ataque:ataqueBoss, pulo:puloBoss };
+    poderesBoss = { tiros:[heartShot,starShot,donutShot].filter(Boolean), impactos:[heartBoom,starBoom,donutBoom].filter(Boolean), tirosInimigos:[bossCakeShot,bossSprinkleShot].filter(Boolean), impactoInimigo:bossImpact };
+    spriteVidaBoss = vidaBoss;
+    plataformaJogo = plataforma; spritePonteChocolate = ponteChocolate; spriteVidaChocolate = vidaChocolate; spriteJanelasChocolate = janelasChocolate; spritePonteDificil = ponteDificil; spriteJanelasDificil = janelasDificil; spriteVidaDificil = vidaDificil;
     if (!arcos) { mapaCarregado = false; return criarFundoOriginal(); }
     mapaCarregado = true;
     return arcos;
@@ -179,6 +227,25 @@ const Corrida = (() => {
     const w = 70, off = (t * VEL * .5) % (w * 2);
     for (let i = -2; i < CW / w + 3; i++) { g.fillStyle = i % 2 ? '#3a6e8e' : '#294d70'; g.fillRect(i * w - off, FLOOR, w, 28); g.fillStyle = i % 2 ? '#294d70' : '#3a6e8e'; g.fillRect(i * w - off, FLOOR + 28, w, 28); }
     g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(0, FLOOR + 56, CW, 6);
+  }
+  function pisoChocolate(t) {
+    const grad = g.createLinearGradient(0, FLOOR, 0, CH); grad.addColorStop(0, '#cf8750'); grad.addColorStop(.35, '#a95732'); grad.addColorStop(1, '#71371f');
+    g.fillStyle = grad; g.fillRect(0, FLOOR, CW, CH - FLOOR);
+    const w = 82, h = 32, off = (t * VEL * .35) % (w * 2), linhas = Math.ceil((CH - FLOOR) / h);
+    for (let row = 0; row < linhas; row++) for (let col = -2; col < CW / w + 3; col++) { g.fillStyle = (row + col) % 2 ? 'rgba(255,219,160,.24)' : 'rgba(72,30,18,.16)'; g.fillRect(col * w - off + (row % 2) * (w / 2), FLOOR + row * h, w, h); }
+    g.fillStyle = 'rgba(75,31,18,.55)'; g.fillRect(0, FLOOR, CW, 5);
+  }
+  function pisoDificil(t) {
+    const grad=g.createLinearGradient(0,FLOOR,0,CH); grad.addColorStop(0,'#a73368'); grad.addColorStop(.14,'#702347'); grad.addColorStop(1,'#3e1830');
+    g.fillStyle=grad; g.fillRect(0,FLOOR,CW,CH-FLOOR);
+    const tileW=108,tileH=54,off=(t*VEL*.12)%(tileW*2);
+    for(let row=0;FLOOR+row*tileH<CH;row++) for(let col=-2;col<CW/tileW+3;col++) {
+      const x=col*tileW-off+(row%2)*(tileW/2), y=FLOOR+row*tileH;
+      g.fillStyle=(row+col)%2?'rgba(246,113,169,.22)':'rgba(255,186,213,.12)'; g.fillRect(x+2,y+2,tileW-5,tileH-5);
+      g.fillStyle='rgba(54,17,39,.2)'; g.fillRect(x+2,y+tileH-4,tileW-5,3);
+    }
+    const brilho=g.createLinearGradient(0,FLOOR,0,FLOOR+48); brilho.addColorStop(0,'rgba(255,231,242,.4)'); brilho.addColorStop(1,'rgba(255,231,242,0)');
+    g.fillStyle=brilho; g.fillRect(0,FLOOR,CW,48); g.fillStyle='#ffb9d7'; g.fillRect(0,FLOOR,CW,7); g.fillStyle='rgba(79,19,47,.75)'; g.fillRect(0,FLOOR+7,CW,5);
   }
   function ambiente(t) {
     g.save();
@@ -215,12 +282,108 @@ const Corrida = (() => {
     const w = 116, h = 116;
     g.drawImage(im, x - w / 2, y - h / 2, w, h);
   }
+  function desenharBoss(t) {
+    if (dificuldadeJogo !== 'dificil' || !boss?.ativo) return;
+    const levouDano = t - boss.proximoDano < .24, atacando = t < boss.avisoAte, desviando = t < boss.desvioAte;
+    const lista = boss.derrotadoEm !== null ? bossSprites.derrota : desviando ? bossSprites.pulo : levouDano ? bossSprites.dano : atacando ? bossSprites.ataque : bossSprites.idle;
+    const inicio = boss.derrotadoEm !== null ? boss.derrotadoEm : desviando ? boss.desvioInicio : levouDano ? boss.proximoDano : boss.ataqueInicio;
+    const ritmo = desviando || levouDano || boss.derrotadoEm !== null ? 10 : 8;
+    const indice = boss.derrotadoEm !== null || atacando || desviando || levouDano
+      ? Math.min(lista.length-1,Math.floor(Math.max(0,t-inicio)*ritmo)) : Math.floor(t*5)%lista.length;
+    const frame = lista[indice] || bossSprites.idle[0];
+    const passo = desviando ? Math.max(0,Math.min(1,boss.desvioAnim ?? (t-boss.desvioInicio)/.58)) : 1;
+    const suave = passo*passo*(3-2*passo), origem = boss.desvioDe ?? boss.posicao;
+    const y0 = origem ? 365 : 510, y1 = boss.posicao ? 365 : 510;
+    const x = 1250 + Math.sin(t*1.5)*7 + (desviando ? Math.sin(passo*Math.PI)*48 : 0);
+    const y = (desviando ? y0+(y1-y0)*suave : y1) + Math.sin(t*2.1)*3;
+    boss.xAtual=x; boss.yAtual=y;
+    const box=320;
+    if (frame) {
+      g.save(); g.shadowColor='rgba(255,40,145,.35)'; g.shadowBlur=20; g.drawImage(frame,x-box/2,y-box/2,box,box); g.restore();
+    }
+    if (boss.derrotadoEm === null && atacando) {
+      const faixa=boss.lane ? 400 : FLOOR-42;
+      g.save(); g.fillStyle='rgba(255,45,112,.11)'; g.fillRect(0,faixa-62,CW,124);
+      g.strokeStyle='rgba(255,64,131,.8)'; g.lineWidth=4; g.beginPath(); g.moveTo(0,faixa-62); g.lineTo(CW,faixa-62); g.moveTo(0,faixa+62); g.lineTo(CW,faixa+62); g.stroke();
+      const aviso=boss.lane ? 'FIQUE NO CHÃO!' : 'PULE AGORA!';
+      const centro=CW/2, base=faixa-72, tamanho=44;
+      g.font=`900 ${tamanho}px system-ui,sans-serif`;
+      const largura=Math.min(CW-80,g.measureText(aviso).width+48);
+      const escala=boss.avisoEscala || 1;
+      g.translate(centro,base-18); g.scale(escala,escala); g.translate(-centro,-(base-18));
+      g.fillStyle='rgba(92,15,54,.94)'; g.beginPath(); g.roundRect(centro-largura/2,base-60,largura,78,26); g.fill();
+      texto(aviso,centro,base, tamanho, '#fff', '#a51e5d', 'center'); g.restore();
+    }
+  }
+  function acertarBoss(t,lane) {
+    if (!boss || !boss.ativo || boss.derrotadoEm !== null || t-boss.ultimoTiro < .52) return;
+    boss.ultimoTiro=t;
+    const tipo=Math.floor(Math.random()*poderesBoss.tiros.length), sprite=poderesBoss.tiros[tipo], impacto=poderesBoss.impactos[tipo];
+    const yInicio=lane ? 445 : FLOOR-42, yAlvo=lane ? 365 : 510;
+    tirosBoss.push({t,inimigo:false,lane,x:PX+105,y:yInicio,tx:boss.xAtual || 1190,ty:yAlvo,duracao:.54,sprite,impacto,espelha:tipo===0,resolvido:false});
+    sfx(620,.07,'triangle',.08);
+  }
+  function atualizarAtaqueBoss(t) {
+    if (dificuldadeJogo !== 'dificil' || !boss?.ativo || boss.derrotadoEm !== null) return;
+    if (boss.dispararEm && t>=boss.dispararEm) {
+      const yInicio=boss.lane ? 380 : 535, yAlvo=boss.lane ? 400 : FLOOR-42;
+      const sprite=poderesBoss.tirosInimigos[0] || poderesBoss.tirosInimigos[1];
+      if (sprite) tirosBoss.push({t,inimigo:true,lane:boss.lane,x:(boss.xAtual || 1250)-95,y:yInicio,tx:PX+76,ty:yAlvo,duracao:.95,sprite,impacto:poderesBoss.impactoInimigo,resolvido:false});
+      boss.dispararEm=0;
+    }
+    if (t < boss.proximoAtaque || boss.dispararEm) return;
+    boss.lane=Math.random()<.5 ? 0 : 1; boss.ataqueInicio=t; boss.avisoAte=t+1.05; boss.dispararEm=t+1.05; boss.proximoAtaque=t+boss.intervaloAtaque;
+    if (window.gsap) gsap.fromTo(boss,{avisoEscala:.72},{avisoEscala:1,duration:.42,ease:'back.out(2)',overwrite:true});
+  }
+  function resolverTirosBoss(t) {
+    for (const p of tirosBoss) {
+      if (p.resolvido || t-p.t < p.duracao) continue;
+      p.resolvido=true;
+      if (p.inimigo) {
+        p.errou=faixaJogador!==p.lane;
+        if (!p.errou) { placar.hp=Math.max(0,placar.hp-30); hurtT=t; placar.combo=0; sfx(120,.12,'sawtooth',.09); }
+      } else if (boss.derrotadoEm===null && p.lane===boss.posicao) {
+        if (Math.random()<.32) {
+          boss.intervaloAtaque = Math.max(INTERVALO_MINIMO_BOSS, boss.intervaloAtaque - ACELERACAO_POR_DESVIO);
+          if (boss.ataqueInicio >= 0) boss.proximoAtaque = boss.ataqueInicio + boss.intervaloAtaque;
+          boss.desvioDe=boss.posicao; boss.posicao=1-boss.posicao; boss.desvioInicio=t; boss.desvioAte=t+.58; boss.desvioAnim=window.gsap ? 0 : null;
+          if (window.gsap) gsap.to(boss,{desvioAnim:1,duration:.58,ease:'power2.inOut',overwrite:true});
+          p.errou=true;
+          popups.push({t0:t,tipo:'great',txt:'O BOLO DESVIOU!',cor:'#ff9c39',y:300});
+        } else {
+          boss.hp=Math.max(0,boss.hp-2); boss.proximoDano=t; p.errou=false;
+          if (window.gsap) gsap.to(boss,{hpVisual:boss.hp,duration:.38,ease:'power2.out',overwrite:true}); else boss.hpVisual=boss.hp;
+          if (boss.hp===0) boss.derrotadoEm=t;
+        }
+      } else p.errou=true;
+    }
+  }
+  function desenharTirosBoss(t) {
+    tirosBoss=tirosBoss.filter(p=>t-p.t<p.duracao+.24);
+    for (const p of tirosBoss) {
+      const decorrido=t-p.t, progresso=Math.max(0,Math.min(1,decorrido/p.duracao));
+      const x=p.x+(p.tx-p.x)*progresso, arco=(p.inimigo?1:-.28)*Math.sin(progresso*Math.PI)*64;
+      const y=p.y+(p.ty-p.y)*progresso+arco;
+      if (progresso<1 && !p.sprite) {
+        g.save(); g.fillStyle = '#ff4a9b'; g.beginPath(); g.arc(x,y,22,0,Math.PI*2); g.fill(); g.restore();
+      } else if (progresso<1) {
+        const im=p.sprite, altura=p.inimigo?78:66, largura=altura*(im.naturalWidth/im.naturalHeight);
+        g.save(); g.translate(x,y); if (p.inimigo || p.espelha) g.scale(-1,1);
+        g.shadowColor=p.inimigo?'rgba(255,93,52,.75)':'rgba(255,61,165,.8)'; g.shadowBlur=16;
+        g.drawImage(im,-largura/2,-altura/2,largura,altura); g.restore();
+      } else if (p.impacto) {
+        const fade=Math.max(0,1-(decorrido-p.duracao)/.24), size=p.inimigo?112:130;
+      g.save(); g.globalAlpha=fade*(p.errou ? .62 : 1); g.drawImage(p.impacto,x-size/2,y-size/2,size,size); g.restore();
+      }
+    }
+  }
   function jogador(t) {
     const dA = t - ataque.t, dH = t - hurtT, ativo = rodando && !pausado && !fimTela;
     let nome, pulo = 0, dx = 0, alfa = 1;
     if (fimTela) nome = fimTela.venceu ? 'jump' : 'hurt';
     else if (pausado) nome = 'idle';
     else if (dH >= 0 && dH < .24) { nome = 'hurt'; dx = -28 * (1 - dH / .24); alfa = Math.floor(dH * 18) % 2 ? .45 : 1; }
+    else if (boss?.ativo && faixaJogador === 1) { const arco=Math.min(1,Math.max(0,(t-inicioPuloBoss)/.84)); pulo=(boss.puloValor ?? Math.sin(arco*Math.PI))*180; nome='jump'; }
     else if (ataque.lane === 1 && dA >= 0 && dA < .45) { pulo = Math.sin(dA / .45 * Math.PI) * 190; nome = dA < .08 ? 'run3' : 'jump'; }
     else if (ataque.lane === 0 && dA >= 0 && dA < .26) { nome = 'kick'; dx = 18; }
     else nome = 'run' + (Math.floor(t * 12) % 4);
@@ -245,10 +408,12 @@ const Corrida = (() => {
       g.drawImage(spriteScore, x, y, w, h);
       texto(String(placar.score).padStart(5, '0'), x + w * .72, y + h * .70, 40, '#fff', '#a51e5d', 'center');
     }
-    if (spriteVida) {
-      const w = 410, h = w * spriteVida.naturalHeight / spriteVida.naturalWidth, x = CW - w - 130, y = 18;
+    const barraVida = dificuldadeJogo === 'normal' && spriteVidaChocolate ? spriteVidaChocolate : dificuldadeJogo === 'dificil' && spriteVidaDificil ? spriteVidaDificil : spriteVida;
+    if (barraVida) {
+      const w = 410, h = w * barraVida.naturalHeight / barraVida.naturalWidth, x = CW - w - 130, y = 18;
       const vida = Math.max(0, Math.min(250, placar.hp)) / 250;
-      const bx = x + w * .36, by = y + h * .45, trilho = w * .56, bh = h * .19;
+      const geometriaVida = dificuldadeJogo === 'dificil' ? { x:.29, y:.48, w:.66, h:.24 } : dificuldadeJogo === 'normal' ? { x:.36, y:.45, w:.56, h:.19 } : { x:.36, y:.45, w:.56, h:.19 };
+      const bx = x + w * geometriaVida.x, by = y + h * geometriaVida.y, trilho = w * geometriaVida.w, bh = h * geometriaVida.h;
       g.save(); g.beginPath(); g.roundRect(bx, by, trilho, bh, bh / 2); g.clip();
       g.fillStyle = 'rgba(255,226,238,.96)'; g.fillRect(bx, by, trilho, bh);
       if (vida > 0) {
@@ -257,9 +422,9 @@ const Corrida = (() => {
         g.fillStyle = verde; g.fillRect(bx, by, trilho * vida, bh);
         g.fillStyle = 'rgba(255,255,255,.38)'; g.fillRect(bx + bh * .3, by + bh * .13, Math.max(0, trilho * vida - bh * .6), bh * .16);
       }
-      g.restore(); g.drawImage(spriteVida, x, y, w, h);
+      g.restore(); g.drawImage(barraVida, x, y, w, h);
     }
-    if (placar.combo >= 2 && spriteCombo) {
+    if (placar.combo >= 2 && spriteCombo && !boss?.ativo) {
       g.save(); const decorrido = Math.max(0, t - (placar.ultimo || t));
       const entrada = Math.exp(-decorrido * 9), escala = .97 + .03 * (1 - entrada);
       const sobe = 9 * entrada + 2 * Math.sin(t * 4);
@@ -267,6 +432,16 @@ const Corrida = (() => {
       const w = 300, h = 169;
       g.drawImage(spriteCombo, -w / 2, -h / 2, w, h);
       texto(String(placar.combo), 0, h * .82, 34, '#fff', '#a51e5d', 'center'); g.restore();
+    }
+    if (boss?.ativo && boss.derrotadoEm === null && spriteVidaBoss) {
+      const x=414, y=8, w=590, h=w*spriteVidaBoss.naturalHeight/spriteVidaBoss.naturalWidth;
+      const trilho={x:x+w*.255,y:y+h*.60,w:w*.66,h:h*.16};
+      const vida=Math.max(0,Math.min(1,(boss.hpVisual ?? boss.hp)/boss.hpMax));
+      g.drawImage(spriteVidaBoss,x,y,w,h);
+      g.save(); g.beginPath(); g.roundRect(trilho.x,trilho.y,trilho.w,trilho.h,trilho.h/2); g.clip();
+      g.fillStyle='rgba(75,13,44,.92)'; g.fillRect(trilho.x,trilho.y,trilho.w,trilho.h);
+      const grad=g.createLinearGradient(trilho.x,trilho.y,trilho.x+trilho.w,trilho.y); grad.addColorStop(0,'#ff3038'); grad.addColorStop(1,'#b50024');
+      g.fillStyle=grad; g.fillRect(trilho.x,trilho.y,trilho.w*vida,trilho.h); g.restore();
     }
     if (spritePausa) g.drawImage(spritePausa, CW - 122, 14, 104, 114);
   }
@@ -305,12 +480,34 @@ const Corrida = (() => {
     const t = tempo();
     if (!pausado && !fimTela) { logica(t); }
     g.save(); const dh = t - hurtT; if (dh >= 0 && dh < .14 && !pausado) g.translate((Math.random() - .5) * 8, (Math.random() - .5) * 5);
-    if (videoJogo && videoJogo.readyState >= 2) g.drawImage(videoJogo, 0, 0, CW, CH); else { g.fillStyle = '#ffe8f4'; g.fillRect(0, 0, CW, CH); }
-    g.drawImage(bgPronto, 0, 0, CW, CH); if (!mapaCarregado) piso(t);
-    if (plataformaJogo) { const chao = FLOOR + 40, pw = CW * 1.08, ph = pw * plataformaJogo.height / plataformaJogo.width, px = (CW - pw) / 2, py = chao - ph * .20; g.drawImage(plataformaJogo, px, py, pw, ph); }
+    if (videoJogo && videoJogo.readyState >= 2) {
+      g.drawImage(videoJogo,0,0,CW,CH);
+      if(videoTransicao){const a=Math.min(1,Math.max(0,(t-videoTransicao.inicio)/.8));if(a<1){g.save();g.globalAlpha=1-a;g.drawImage(videoTransicao.quadro,0,0,CW,CH);g.restore();}else videoTransicao=null;}
+    } else if(videoTransicao) g.drawImage(videoTransicao.quadro,0,0,CW,CH); else { g.fillStyle = '#ffe8f4'; g.fillRect(0, 0, CW, CH); }
+    if (dificuldadeJogo === 'normal') {
+      if (spriteJanelasChocolate) g.drawImage(spriteJanelasChocolate, 0, 14, CW, CH);
+      pisoChocolate(t);
+      if (spritePonteChocolate) {
+        const altura = 500, superficie = altura * .27;
+        g.drawImage(spritePonteChocolate, -64, FLOOR + 40 - superficie, 1800, altura);
+      }
+    } else if (dificuldadeJogo === 'dificil') {
+      if (spriteJanelasDificil) g.drawImage(spriteJanelasDificil, 0, 14, CW, CH);
+      pisoDificil(t);
+      // A superfície da ponte fica 150 px abaixo do topo do sprite renderizado.
+      if (spritePonteDificil) g.drawImage(spritePonteDificil, -64, FLOOR + 40 - 150, 1800, 500);
+    } else {
+      g.drawImage(bgPronto, 0, 0, CW, CH); if (!mapaCarregado) piso(t);
+      if (plataformaJogo) {
+        const largura = CW * 1.08, altura = largura * plataformaJogo.height / plataformaJogo.width;
+        const superficie = altura * .26;
+        g.drawImage(plataformaJogo, (CW - largura) / 2, FLOOR + 40 - superficie, largura, altura);
+      }
+    }
     ambiente(t);
     for (const n of notas) if (!n.feito) inimigo(n, t);
-    g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 5; [FLOOR - 42, 400].forEach(y => { g.beginPath(); g.arc(HITX, y, 52, 0, 7); g.stroke(); });
+    desenharBoss(t); desenharTirosBoss(t);
+    [FLOOR - 42, 400].forEach((y,lane) => { const avisado = boss?.ativo && t < boss.avisoAte && lane === boss.lane; g.strokeStyle = avisado ? '#ff477e' : 'rgba(255,255,255,.35)'; g.lineWidth = avisado ? 10 : 5; g.beginPath(); g.arc(HITX, y, 52, 0, 7); g.stroke(); });
     jogador(t);
     efeitos = efeitos.filter(e => t - e.t0 < .5);
     for (const e of efeitos) { const a = (t - e.t0) / .5; g.fillStyle = e.cor; g.globalAlpha = 1 - a; g.beginPath(); g.arc(e.x + e.vx * a, e.y + e.vy * a + 200 * a * a, 9 * (1 - a) + 2, 0, 7); g.fill(); g.globalAlpha = 1; }
@@ -319,6 +516,12 @@ const Corrida = (() => {
     g.restore();
     if (t - hurtT >= 0 && t - hurtT < .15 && !pausado) { g.fillStyle = `rgba(255,30,60,${.2 * (1 - (t - hurtT) / .15)})`; g.fillRect(0, 0, CW, CH); }
     hud(t);
+    if (boss?.ativo && boss.derrotadoEm === null) {
+      g.save();
+      g.fillStyle='rgba(74,12,38,.92)'; g.beginPath(); g.roundRect(426,CH-94,820,74,24); g.fill();
+      texto('J  PULAR E ATIRAR     F  ABAIXAR E ATIRAR',836,CH-47,27,'#fff','#9f174f','center');
+      g.restore();
+    }
     if (pausado || fimTela) overlay();
     if (auto) texto('AUTO (A)', CW - 60, 140, 34, '#ffe94a', '#7a1052', 'right');
   }
@@ -329,24 +532,45 @@ const Corrida = (() => {
     p.combo++; p.maxCombo = Math.max(p.maxCombo, p.combo); p.ultimo = t; p.fever = Math.min(100, p.fever + 3);
     p.score += (perf ? 500 : 300) + Math.min(p.combo, 50) * 10; perf ? p.perfect++ : p.great++; p.hp = Math.min(250, p.hp + 2);
     ataque = { t, lane: n.lane }; popups.push({ t0: t, tipo: perf ? 'perfect' : 'great', txt: perf ? 'PERFECT' : 'GREAT', cor: perf ? '#ff7bd5' : '#7be0ff', y: n.lane ? 330 : 520 });
+    if (dificuldadeJogo === 'dificil' && boss && !boss.ativo) boss.ingredientesDerrotados++;
     const y = n.lane ? 400 : FLOOR - 42;
     for (let i = 0; i < 14; i++) efeitos.push({ t0: t, x: HITX, y, vx: (Math.random() - .3) * 260, vy: (Math.random() - .8) * 200, cor: ['#ff7bd5', '#7be0ff', '#ffe94a'][i % 3] });
     sfx(n.lane ? 880 : 440, .09, 'square', .1);
   }
   function logica(t) {
+    if (boss?.ativo && faixaJogador===1 && t-inicioPuloBoss>=.84) { faixaJogador=0; inicioPuloBoss=-9; }
     for (const n of notas) {
       if (n.feito) continue;
       if (auto && t >= n.t) { acertar(n, 0, t); continue; }
       if (t > n.t + JAN) { n.feito = true; placar.combo = 0; placar.miss++; popups.push({ t0:t, tipo:'miss', txt:'MISS', cor:'#72aaff', y:n.lane ? 330 : 520 }); placar.hp -= 20; hurtT = t; placar.fever = Math.max(0, placar.fever - 10); sfx(110, .15, 'sawtooth', .08); }
     }
+    if (dificuldadeJogo === 'dificil' && boss && !boss.ativo && boss.ingredientesDerrotados >= INGREDIENTES_ANTES_DO_BOSS) {
+      boss.ativo = true; boss.proximoAtaque = t + 2; popups.push({t0:t,tipo:'great',txt:'O BOSS CHEGOU!',cor:'#ff4a9b',y:270});
+      for (const ingrediente of notas) ingrediente.feito = true;
+      if (videoJogo && videoJogo.getAttribute('src') !== 'img/syncolatie_mapa_dificil.mp4') trocarVideoDeFundo('img/syncolatie_mapa_dificil.mp4',t);
+    }
+    atualizarAtaqueBoss(t);
+    resolverTirosBoss(t);
     if (placar.hp <= 0) fimTela = { venceu: false };
-    else if (t > FIM) fimTela = { venceu: true };
+    else if ((boss?.derrotadoEm != null && t - boss.derrotadoEm > 1.4) || (t > FIM && dificuldadeJogo !== 'dificil')) fimTela = { venceu:true };
     if (fimTela && !pontuacaoRegistrada && !auto) { pontuacaoRegistrada = true; if (typeof registrarPontuacao === 'function') registrarPontuacao(placar.score); }
     musica(t);
   }
   function bater(lane) {
     if (!rodando || pausado || fimTela) return;
-    const t = tempo(); let alvo = null;
+    const t = tempo();
+    if (boss?.ativo) {
+      faixaJogador=lane;
+      if (lane===1) {
+        inicioPuloBoss=t; boss.puloValor=window.gsap ? 0 : null;
+        if (window.gsap) gsap.to(boss,{puloValor:1,duration:.34,repeat:1,yoyo:true,ease:'power1.out',overwrite:true,onComplete:()=>{faixaJogador=0;inicioPuloBoss=-9;}});
+      } else inicioPuloBoss=-9;
+      ataque = { t, lane };
+      acertarBoss(t, lane);
+      return;
+    }
+    else faixaJogador=lane;
+    let alvo = null;
     for (const n of notas) if (!n.feito && n.lane === lane && Math.abs(n.t - t) <= JAN && (!alvo || n.t < alvo.t)) alvo = n;
     if (alvo) acertar(alvo, t - alvo.t, t); else { ataque = { t, lane }; sfx(200, .05, 'triangle', .05); }
   }
@@ -380,7 +604,7 @@ const Corrida = (() => {
   }
 
   // ---------- Controle ----------
-  function configurar(dificuldade, musica) { dificuldadeJogo = ['facil','normal','dificil'].includes(dificuldade) ? dificuldade : 'normal'; musicaJogo = Math.max(0, Math.min(2, Number(musica) || 0)); JAN = dificuldadeJogo === 'facil' ? 0.19 : dificuldadeJogo === 'dificil' ? 0.10 : 0.14; PERF = dificuldadeJogo === 'facil' ? 0.09 : dificuldadeJogo === 'dificil' ? 0.05 : 0.07; } async function iniciar() {
+  function configurar(dificuldade, musica) { dificuldadeJogo = ['facil','normal','dificil'].includes(dificuldade) ? dificuldade : 'normal'; musicaJogo = Math.max(0, Math.min(2, Number(musica) || 0)); JAN = dificuldadeJogo === 'facil' ? 0.19 : dificuldadeJogo === 'dificil' ? 0.10 : 0.14; PERF = dificuldadeJogo === 'facil' ? 0.09 : dificuldadeJogo === 'dificil' ? 0.05 : 0.07; const videoSrc = dificuldadeJogo === 'normal' ? 'img/syncolatie_fundo_chocolate.mp4' : 'img/fundo_janela.mp4'; if (videoJogo && videoJogo.getAttribute('src') !== videoSrc) { videoJogo.src = videoSrc; videoJogo.load(); videoJogo.play().catch(() => {}); } } async function iniciar() {
     if (rodando) return;
     ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') await ac.resume();
     bgPronto = bgPronto || await carregarFundo(); if (window.gsap) { if (mapaTween) mapaTween.kill(); movimentoMapa.x = 0; mapaTween = gsap.to(movimentoMapa, { x:-35, duration:8, repeat:-1, yoyo:true, ease:'sine.inOut' }); } novoJogo();
@@ -396,7 +620,7 @@ const Corrida = (() => {
     if (k === 'escape' || k === 'p') { fimTela ? irPara('inicial') : pausar(); }
     else if (k === 'a') auto = !auto;
     else if (k === 'enter' && fimTela) reiniciar();
-    else if (['arrowdown', 's', 'f', 'd', ' '].includes(k)) { e.preventDefault(); bater(0); }
+    else if (['arrowdown', 's', 'f', 'd'].includes(k) || (k===' ' && !boss?.ativo)) { e.preventDefault(); bater(0); }
     else if (['arrowup', 'w', 'j', 'k'].includes(k)) { e.preventDefault(); bater(1); }
   }
   cv.addEventListener('pointerdown', (e) => {

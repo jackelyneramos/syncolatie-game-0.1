@@ -386,13 +386,19 @@ criarZona(telaPers, CONFIRMAR, 'Confirmar', async () => {
 // ===== Seleção de dificuldade e música =====
 let dificuldadeEscolhida = 'normal', musicaEscolhida = 0;
 const MAPAS_FASES = {
-  facil: { nome:'FÁCIL', arquivo:'mapa_facil (1).png' },
-  normal: { nome:'NORMAL', arquivo:'mapa_normal.png' },
+  facil: { nome:'FÁCIL', arquivo:'mapa-cenario.svg' },
+  normal: { nome:'NORMAL', arquivo:null },
   dificil: { nome:'DIFÍCIL', arquivo:'mapa_dificil.png' }
 };
 function montarMapaFases() {
   const mapa = MAPAS_FASES[dificuldadeEscolhida];
-  telaFases.style.backgroundImage = 'url("img/' + encodeURIComponent(mapa.arquivo) + '")';
+  const mapaNormal = dificuldadeEscolhida === 'normal';
+  const mapaDificil = dificuldadeEscolhida === 'dificil';
+  telaFases.classList.toggle('mapa-normal-ativo', mapaNormal);
+  telaFases.classList.remove('mapa-dificil-pendente');
+  telaFases.style.backgroundImage = mapaNormal || mapaDificil ? 'none' : 'url("img/' + encodeURIComponent(mapa.arquivo) + '")';
+  const iniciarMapa = document.querySelector('.mapa-iniciar');
+  iniciarMapa.disabled = false;
   telaFases.querySelector('.mapa-titulo').textContent = 'MAPA ' + mapa.nome;
 }
 document.querySelector('.mapa-voltar').addEventListener('click', () => { bip(650); irPara('config-dificuldade'); });
@@ -403,7 +409,8 @@ document.querySelector('.mapa-musica').addEventListener('click', () => { bip(820
 document.querySelectorAll('[data-dificuldade]').forEach(botao => botao.addEventListener('click', () => {
   dificuldadeEscolhida = botao.dataset.dificuldade;
   telaConfig.querySelectorAll('[data-dificuldade]').forEach(b => b.classList.toggle('selecionada', b === botao));
-  bip(880); montarMapaFases(); irPara('mapa-fases');
+  bip(880);
+  Corrida.configurar(dificuldadeEscolhida, musicaEscolhida); irPara('jogo');
 }));
 document.querySelectorAll('[data-musica]').forEach(botao => botao.addEventListener('click', () => {
   musicaEscolhida = Number(botao.dataset.musica);

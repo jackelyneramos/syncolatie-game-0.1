@@ -1,0 +1,5 @@
+2026/11/28-17:16:45.060 59bc Creating DB C:\Users\danie\syncolatie-game-0.1\.edge-preview-qa\Default\EdgeCoupons/coupons_data.db since it was missing.
+2026/11/28-17:16:45.178 59bc Reusing MANIFEST C:\Users\danie\syncolatie-game-0.1\.edge-preview-qa\Default\EdgeCoupons/coupons_data.db/MANIFEST-000001
+2026/11/28-17:16:47.321 5b80 Level-0 table #5: started
+2026/11/28-17:16:47.330 5b80 Level-0 table #5: 683273 bytes OK
+2026/11/28-17:16:47.333 5b80 Delete type=0 #3
