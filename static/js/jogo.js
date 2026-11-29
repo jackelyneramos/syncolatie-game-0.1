@@ -75,18 +75,41 @@ function mostrarAviso(txt) {
   clearTimeout(timerAviso); timerAviso = setTimeout(() => aviso.classList.remove('mostrar'), 1800);
 }
 // Movimento de entrada e flutuação das opções usando GSAP
+const camadasDeEntrada = {
+  inicial: ['#video-cenario', '#fachada-inicial'],
+  personalizar: ['', '.rodape-personagem,.voltar-carrossel,.seta-carrossel'],
+  ranking: ['', '.ranking-painel,#voltar-ranking'],
+  'config-dificuldade': ['#video-nivel', '#titulo-nivel'],
+  'config-musica': ['#video-nivel', '[data-musica],.config-voltar'],
+  'mapa-fases': ['#video-mapa-normal', '.mapa-titulo,.mapa-acoes button,.mapa-voltar'],
+  jogo: ['', '']
+};
+let animacaoTela;
+
 function animarEntradaTela(nome) {
-  if (!window.gsap) return;
-  gsap.killTweensOf(document.querySelectorAll('.tela,.config-opcao,.mapa-acoes button,.mapa-titulo,.mapa-voltar,#personagem,#painel'));
+  animacaoTela?.revert();
+  animacaoTela = null;
+  if (!window.gsap || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const tela = document.querySelector('.tela.ativa');
+  const [seletorFundo, seletorFrente] = camadasDeEntrada[nome] || [];
   if (!tela) return;
-  const itens = tela.querySelectorAll('.zona,.ranking-painel,#personagem,#painel,.aba,.config-opcao,.mapa-titulo,.mapa-voltar,.mapa-acoes button');
-  gsap.killTweensOf(itens);
-  if (itens.length) gsap.fromTo(itens, { y:16, scale:.97, opacity:0 }, { y:0, scale:1, opacity:1, duration:.5, stagger:.035, ease:'back.out(1.45)', clearProps:'opacity' });
-  if (nome === 'config-dificuldade' || nome === 'config-musica') { const baixo = nome === 'config-musica'; gsap.fromTo(tela, { backgroundSize:'100% 200%', backgroundPosition:baixo ? 'center bottom' : 'center top' }, { backgroundSize:'102% 204%', backgroundPosition:baixo ? 'center bottom' : 'center top', duration:14, repeat:-1, yoyo:true, ease:'sine.inOut' }); } if (nome === 'config-dificuldade') gsap.to(tela.querySelectorAll('[data-dificuldade]'), { y:-9, duration:1.15, stagger:.15, repeat:-1, yoyo:true, ease:'sine.inOut' });
-  if (nome === 'config-musica') gsap.to(tela.querySelectorAll('[data-musica]'), { y:-8, duration:1.1, stagger:.18, repeat:-1, yoyo:true, ease:'sine.inOut' });
-  if (nome === 'mapa-fases') gsap.fromTo(tela, { backgroundPosition:'48% 52%', backgroundSize:'106% 106%' }, { backgroundPosition:'52% 48%', backgroundSize:'110% 110%', duration:16, repeat:-1, yoyo:true, ease:'sine.inOut' }); if (nome === 'mapa-fases') gsap.to(tela.querySelectorAll('.mapa-acoes button,.mapa-titulo'), { y:-6, duration:1.5, stagger:.2, repeat:-1, yoyo:true, ease:'sine.inOut' });
-  if (nome === 'personalizar') gsap.to(tela.querySelectorAll('#personagem,.aba'), { y:-5, duration:2.4, stagger:.12, repeat:-1, yoyo:true, ease:'sine.inOut' });
+
+  const animacao = animacaoTela = gsap.timeline();
+  if (seletorFundo) {
+    animacao.fromTo(tela.querySelectorAll(seletorFundo),
+      { scale: 1.13, xPercent: -2 }, { scale: 1, xPercent: 0, duration: 1.1, ease: 'power3.out' }, 0);
+  }
+  if (seletorFrente) {
+    const frente = tela.querySelectorAll(seletorFrente);
+    animacao.fromTo(frente,
+      { transformPerspective: 900, rotationX: -12, y: 20, scale: .91, opacity: .35 },
+      { rotationX: 0, y: 0, scale: 1, opacity: 1, duration: .72, stagger: .055, ease: 'power3.out',
+        clearProps: 'transform,transformOrigin,opacity' }, .12);
+  }
+  if (nome === 'jogo') {
+    animacao.fromTo('#inicio-corrida', { backgroundSize: '113% 113%' },
+      { backgroundSize: '100% 100%', duration: 1.15, ease: 'power3.out', clearProps: 'backgroundSize' }, 0);
+  }
 } let atual = 'inicial';
 
 // Logo animado com GSAP e particulas 3D decorativas com Three.js.
@@ -143,6 +166,7 @@ function iniciarEfeitosInicial() {
   } catch (e) { /* Mantem a tela funcional quando WebGL nao estiver disponivel. */ }
 }
 iniciarEfeitosInicial();
+animarEntradaTela('inicial');
 const videoCenario = document.getElementById('video-cenario');
 if (videoCenario) {
   const desacelerarCenario = () => { try { videoCenario.playbackRate = 0.65; } catch (e) {} };
@@ -157,6 +181,7 @@ function aplicarTela(nome) {
   telaRanking.classList.toggle('ativa', nome === 'ranking'); telaConfig.classList.toggle('ativa', nome === 'config-dificuldade' || nome === 'config-musica'); telaConfig.classList.toggle('escolha-musica', nome === 'config-musica'); telaFases.classList.toggle('ativa', nome === 'mapa-fases');
   document.getElementById('tela-jogo').classList.toggle('ativa', nome === 'jogo');
   if (nome === 'personalizar') desenhar();
+  if (nome === 'ranking') atualizarRanking();
   if (nome === 'jogo') Corrida.iniciar(); else Corrida.parar(); animarEntradaTela(nome);
 }
 const cortinaCinema = document.createElement('div');
@@ -193,11 +218,32 @@ function irPara(nome) {
 // ===== Tela inicial =====
 const botoesInicio = [
   criarZona(telaInicial, INICIAL.jogar, 'Jogar', () => irPara('config-dificuldade')),
-  criarZona(telaInicial, INICIAL.ranking, 'Ranking', () => { atualizarRanking(); irPara('ranking'); }),
+  criarZona(telaInicial, INICIAL.ranking, 'Ranking', () => irPara('ranking')),
   criarZona(telaInicial, INICIAL.personalizar, 'Personalizar personagem', () => irPara('personalizar'))
 ];
 botoesInicio.forEach((botao, i) => { botao.dataset.botao = ['jogar', 'ranking', 'personalizar'][i]; });
-const RANKING_KEY = 'jogoRanking';
+function removerQuadriculado(im, apenasCinza = false) {
+  const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight;
+  const x = c.getContext('2d', { willReadFrequently:true }); x.drawImage(im, 0, 0);
+  const pixels = x.getImageData(0, 0, c.width, c.height), d = pixels.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const maior = Math.max(d[i], d[i + 1], d[i + 2]), menor = Math.min(d[i], d[i + 1], d[i + 2]);
+    const azulQuadriculado = d[i + 2] - d[i] > 8 && d[i + 1] - d[i] > 4 && d[i + 2] - d[i] < 58 && maior - menor < 52;
+    const cinzaQuadriculado = maior - menor < (apenasCinza ? 8 : 20) && menor > 150;
+    if (cinzaQuadriculado || (!apenasCinza && azulQuadriculado)) d[i + 3] = 0;
+  }
+  x.putImageData(pixels, 0, 0); return c;
+}
+const imagemRanking = new Image();
+imagemRanking.onload = () => {
+  const moldura = removerQuadriculado(imagemRanking, true);
+  moldura.className = 'ranking-moldura';
+  moldura.setAttribute('aria-hidden', 'true');
+  telaRanking.querySelector('.ranking-painel').prepend(moldura);
+};
+imagemRanking.src = 'img/fundoranking.png';
+
+const RANKING_KEY = 'jogoRankingPorBichinho';
 function lerRanking() { try { const r = JSON.parse(localStorage.getItem(RANKING_KEY) || '[]'); return Array.isArray(r) ? r : []; } catch (e) { return []; } }
 function registrarPontuacao(pontos) {
   let nome = 'Jogador'; try { nome = (localStorage.getItem('nomeRanking') || nome).trim().slice(0, 16) || 'Jogador'; } catch (e) {}
@@ -209,7 +255,7 @@ function registrarPontuacao(pontos) {
 function atualizarRanking() {
   const lista = document.getElementById('lista-ranking'); lista.replaceChildren();
   const r = lerRanking();
-  if (!r.length) { const li = document.createElement('li'); li.className = 'ranking-vazio'; li.textContent = 'Ainda nÃ£o hÃ¡ pontuaÃ§Ãµes. Jogue uma partida!'; lista.append(li); return; }
+  if (!r.length) { const li = document.createElement('li'); li.className = 'ranking-vazio'; li.textContent = 'Ainda n\u00e3o h\u00e1 pontua\u00e7\u00f5es. Jogue uma partida!'; lista.append(li); return; }
   r.forEach((item, i) => { const li = document.createElement('li'), n = document.createElement('span'), p = document.createElement('strong'); n.textContent = `${i + 1}. ${item.nome}`; p.textContent = `${Number(item.pontos).toLocaleString('pt-BR')} pts`; li.append(n, p); lista.append(li); });
 }
 document.getElementById('voltar-ranking').addEventListener('click', () => { bip(650); irPara('inicial'); });

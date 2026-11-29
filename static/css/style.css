@@ -39,7 +39,6 @@ body { display: flex; align-items: center; justify-content: center; }
   animation: particulas-flutuando 8s ease-in-out infinite alternate;
 }
 .tela > * { z-index: 2; }
-.ranking-painel { position: relative; z-index: 2; }
 #tela-config .config-opcao { z-index: 2; }
 #tela-inicial { background-image:none; background-color:#f8b4c8; }
 #video-cenario { position:absolute; inset:0; z-index:0; width:100%; height:100%; object-fit:cover; pointer-events:none; }
@@ -63,9 +62,74 @@ body { display: flex; align-items: center; justify-content: center; }
   background-size: 104% 104%;
   animation: personagem-passeando 18s ease-in-out infinite alternate;
 }
-#tela-ranking .ranking-painel {
-  animation: painel-flutuando 4.5s ease-in-out infinite;
+#tela-ranking {
+  background-color: #ffd0e4;
+  background-image: url("../img/fundoescolhernivel-overlay.png"),
+    radial-gradient(ellipse at center, #fff3ed, #ffc1df);
 }
+.ranking-painel { position: absolute; inset: 7.35% 14%; }
+.ranking-moldura {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.ranking-conteudo {
+  position: absolute;
+  inset: 28% 12% 18%;
+  display: flex;
+  flex-direction: column;
+  color: #6d2046;
+  font: 700 max(10px, 1.35cqw) system-ui, sans-serif;
+}
+#titulo-ranking {
+  margin-bottom: .4cqw;
+  color: #84214f;
+  font-size: max(15px, 3cqw);
+  line-height: 1.1;
+  text-align: center;
+  text-shadow: 0 .15cqw #fff2f8;
+}
+#lista-ranking {
+  min-height: 0;
+  overflow: auto;
+  scrollbar-color: #b52f70 transparent;
+  scrollbar-width: thin;
+  list-style: none;
+}
+#lista-ranking li {
+  display: flex;
+  justify-content: space-between;
+  gap: .6em;
+  padding: .12cqw .8em;
+  border-radius: .45em;
+  background: #fff4faad;
+  line-height: 1.25;
+}
+#lista-ranking li + li { margin-top: .16cqw; }
+#lista-ranking li:nth-child(-n+3) { background: #fff3cf; }
+#lista-ranking li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#lista-ranking li strong { flex-shrink: 0; font-variant-numeric: tabular-nums; }
+#lista-ranking .ranking-vazio {
+  justify-content: center;
+  padding: .7em;
+  background: #fff4faad;
+  text-align: center;
+}
+#voltar-ranking {
+  position: absolute;
+  left: 1.5%;
+  bottom: 3%;
+  width: 14%;
+  border: 0;
+  border-radius: 1cqw;
+  background: transparent;
+  cursor: pointer;
+}
+#voltar-ranking img { display: block; width: 100%; height: auto; }
+#voltar-ranking:focus-visible { outline: .25cqw solid #84214f; outline-offset: .2cqw; }
+#voltar-ranking:active { transform: scale(.96); }
 #tela-fases.ativa { background-size:112% 112%; animation:none; }
 #tela-fases .mapa-titulo {
   animation: painel-flutuando 4s ease-in-out infinite;
@@ -152,13 +216,37 @@ body { display: flex; align-items: center; justify-content: center; }
 #tela-jogo { background: #1a0d33; }
 #video-jogo { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; opacity:0; pointer-events:none; }
 #cv-jogo { position: absolute; z-index:1; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
+#inicio-corrida {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  background: #ffc5df url("../img/preparandoapartida.png") center / 100% 100% no-repeat;
+}
+#inicio-corrida[hidden] { display: none; }
+#contagem-corrida {
+  position: absolute;
+  inset: 29% 39% 42%;
+  display: grid;
+  place-items: center;
+  color: #b11d5b;
+  font: 900 10cqw / 1 system-ui, sans-serif;
+  text-shadow: 0 .3cqw #f8b8c9;
+}
+#contagem-corrida[data-contando] { animation: contagem-corrida 1s ease-in-out infinite; }
+@keyframes contagem-corrida {
+  0%, 100% { transform: scale(.92); }
+  28% { transform: scale(1.1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #contagem-corrida[data-contando] { animation: none; }
+}
 
 .item, .aba, .gen, .tirar, #voltar-ranking, .config-opcao, .config-voltar, .mapa-voltar {
   transition: transform .22s cubic-bezier(.2,.8,.2,1), box-shadow .22s, filter .22s;
 }
 .item:hover, .aba:hover, .gen:hover, .tirar:hover, #voltar-ranking:hover,
-.config-opcao:hover, .config-voltar:hover, .mapa-voltar:hover { filter: brightness(1.1); }
-.config-opcao::after {
+.config-opcao[data-musica]:hover, .config-voltar:hover, .mapa-voltar:hover { filter: brightness(1.1); }
+.config-opcao[data-musica]::after {
   content: "";
   position: absolute;
   inset: 8%;
@@ -168,10 +256,55 @@ body { display: flex; align-items: center; justify-content: center; }
   transform: translateX(-35%);
   pointer-events: none;
 }
-.config-opcao:hover::after, .config-opcao:focus-visible::after {
+.config-opcao[data-musica]:hover::after, .config-opcao[data-musica]:focus-visible::after {
   opacity: .8;
   transform: translateX(35%);
   transition: opacity .2s, transform .55s ease;
+}
+
+#bolos-nivel {
+  position: absolute;
+  z-index: 4;
+  left: 6.1%;
+  bottom: 2%;
+  width: 87.8%;
+  aspect-ratio: 2;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+#tela-config.escolha-musica #bolos-nivel { display: none; }
+#bolos-nivel button {
+  position: relative;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+#bolos-nivel button::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: url("../img/3cardadificuldade.png") var(--posicao-card) / 300% 100% no-repeat;
+  transform-origin: center bottom;
+  transition: transform .22s ease-out;
+}
+.bolo-facil { --posicao-card: left center; }
+.bolo-normal { --posicao-card: center; }
+.bolo-dificil { --posicao-card: right center; }
+#bolos-nivel button:hover, #bolos-nivel button:focus-visible {
+  z-index: 1;
+}
+#bolos-nivel button:is(:hover, :focus-visible)::before { transform: scale(1.10); }
+#bolos-nivel button:focus-visible { outline: 2px solid #fff5e7; outline-offset: 2px; }
+
+#palco button:not(#tela-inicial .zona) {
+  transition: scale .22s ease-out, transform .22s ease-out, filter .22s, box-shadow .22s, background .16s, border-color .16s;
+}
+#palco button:not(#tela-inicial .zona, #bolos-nivel button):not(:disabled):is(:hover, :focus-visible) { scale: 1.08; }
+@media (prefers-reduced-motion: reduce) {
+  #palco button:not(#tela-inicial .zona):not(:disabled):is(:hover, :focus-visible) { scale: none; }
+  #bolos-nivel button::before { transition: none; }
 }
 #tela-config .config-voltar, #tela-fases .mapa-voltar,
 .mapa-acoes button {
@@ -206,6 +339,28 @@ body { display: flex; align-items: center; justify-content: center; }
   top: 86%;
   width: auto;
   height: 9%;
+}
+.config-voltar img { display: none; }
+#tela-config:not(.escolha-musica) .config-voltar {
+  position: absolute;
+  z-index: 5;
+  left: 2%;
+  top: auto;
+  bottom: 2%;
+  width: 12%;
+  height: auto;
+  padding: 0;
+  border: 0;
+  border-radius: .7cqw;
+  background: transparent;
+  box-shadow: none;
+}
+#tela-config:not(.escolha-musica) .config-voltar::before,
+#tela-config:not(.escolha-musica) .config-voltar span { display: none; }
+#tela-config:not(.escolha-musica) .config-voltar img {
+  display: block;
+  width: 100%;
+  height: auto;
 }
 #tela-fases .mapa-voltar {
   left: 2.5%;
@@ -273,7 +428,7 @@ body { display: flex; align-items: center; justify-content: center; }
   }
   .tela::before { animation-duration: 14s; }
   #tela-fases.ativa { animation-duration: 24s; }
-  #tela-personalizar.ativa, #tela-ranking .ranking-painel,
+  #tela-personalizar.ativa,
   #tela-fases .mapa-titulo { animation-duration: 6s; }
 }
 

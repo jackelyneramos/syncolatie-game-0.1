@@ -4,18 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Jogo</title>
-  <link rel="stylesheet" href="css/style.css?v=20261124p">
+  <link rel="stylesheet" href="css/style.css?v=20261129-ranking-original">
+  <link rel="preload" as="image" href="img/preparandoapartida.png">
   <style>
-    #tela-ranking { display:grid; place-items:center; background:radial-gradient(ellipse at top,#54257e,#180b32 72%); }
-    .ranking-painel { width:64%; max-height:86%; padding:2.2% 4%; overflow:auto; border:.35vmin solid #d99cff; border-radius:2vmin; color:#fff; background:rgba(24,9,48,.9); box-shadow:0 0 4vmin #a13ee8; font-family:system-ui,sans-serif; }
-    .ranking-painel h1 { color:#ffe94a; text-align:center; font-size:clamp(26px,5vw,72px); text-shadow:0 4px #7a1052; }
-    .ranking-subtitulo { margin:0 0 1.3em; color:#d8bdff; text-align:center; font-size:clamp(12px,1.5vw,22px); }
-    #lista-ranking { list-style:none; }
-    #lista-ranking li { display:flex; justify-content:space-between; gap:1em; padding:.55em .8em; border-bottom:1px solid rgba(217,156,255,.28); font-size:clamp(14px,2vw,30px); }
-    #lista-ranking li:nth-child(-n+3) { color:#ffe94a; }
-    #lista-ranking .ranking-vazio { justify-content:center; color:#fff; text-align:center; }
-    #voltar-ranking { display:block; margin:1.3em auto 0; padding:.6em 2em; border:2px solid #fff; border-radius:999px; color:#fff; background:#a02a9a; cursor:pointer; font:800 clamp(14px,1.8vw,26px) system-ui,sans-serif; }
-    #voltar-ranking:hover { background:#d33bb4; }
     #tela-personalizar { background-image:none !important; background-color:#24112d; }
       #tela-config { background-image:none; background-color:#f9b4d0; }
     #tela-config::before { content:""; display:block; inset:0; z-index:1; opacity:1; background:rgba(255,115,170,.22); animation:none; }
@@ -24,15 +15,12 @@
     #video-nivel { position:absolute; inset:0; z-index:0; width:100%; height:100%; object-fit:cover; pointer-events:none; }
     #fundo-nivel { position:absolute; inset:0; z-index:1; width:100%; height:100%; object-fit:fill; pointer-events:none; }
     #titulo-nivel { position:absolute; z-index:2; left:17%; top:1%; width:66%; height:24%; object-fit:contain; pointer-events:none; }
-    #bolos-nivel { position:absolute; z-index:2; left:3.3%; top:20%; width:93.4%; height:78%; object-fit:contain; pointer-events:none; }
-    #tela-config.escolha-musica #titulo-nivel,#tela-config.escolha-musica #bolos-nivel { display:none; }
+    #tela-config.escolha-musica #titulo-nivel { display:none; }
     #tela-config.escolha-musica::after { content:"ESCOLHA A MUSICA"; position:absolute; z-index:3; top:17%; left:25%; width:50%; color:#9f244f; text-align:center; font:900 clamp(20px,3vw,46px) system-ui,sans-serif; text-shadow:0 2px #fff,0 0 8px #fff; pointer-events:none; }
-    .config-opcao:hover,.config-opcao:focus-visible,.config-opcao.selecionada { outline:none; border-color:#ff398c; background:rgba(255,67,145,.16); box-shadow:0 0 2vmin #ff2585,inset 0 0 1.2vmin rgba(255,255,255,.55); transform:scale(1.025); }
+    .config-opcao[data-musica]:hover,.config-opcao[data-musica]:focus-visible,.config-opcao[data-musica].selecionada { outline:none; border-color:#ff398c; background:rgba(255,67,145,.16); box-shadow:0 0 2vmin #ff2585,inset 0 0 1.2vmin rgba(255,255,255,.55); transform:scale(1.025); }
     .config-voltar { position:absolute; left:4%; top:85%; width:12%; height:14%; border:0; border-radius:999px; background:transparent; cursor:pointer; }
-    .config-voltar:hover,.config-voltar:focus-visible { outline:.4vmin solid #fff; box-shadow:0 0 2vmin #ff2585; }.bolo-facil{left:4%;top:30%;width:30.7%;height:66%}.bolo-normal{left:34.65%;top:30%;width:30.7%;height:66%}.bolo-dificil{left:65.3%;top:30%;width:30.7%;height:66%}
-    #tela-config .config-opcao[data-dificuldade] { z-index:4; }
+    .config-voltar:hover,.config-voltar:focus-visible { outline:.4vmin solid #fff; box-shadow:0 0 2vmin #ff2585; }
     #tela-config .config-opcao[data-musica] { z-index:2; }
-    #tela-config .config-opcao[data-dificuldade] span { position:absolute; top:54%; left:0; width:100%; color:#8c1535; text-align:center; font:900 clamp(14px,2vw,34px)/1 system-ui,sans-serif; text-shadow:0 2px #fff,0 0 7px #fff; pointer-events:none; }
     .config-opcao[data-musica] span { display:block; margin-top:155%; color:#9f244f; text-align:center; font:900 clamp(13px,1.7vw,27px)/1 system-ui,sans-serif; text-shadow:0 2px #fff; pointer-events:none; }.disco-journey{left:19%;top:30%;width:21%;height:55%}.disco-dream{left:40%;top:30%;width:21%;height:55%}.disco-town{left:62%;top:30%;width:21%;height:55%}    #tela-fases { background-size:100% 100%; background-position:center; background-color:#f9b4d0; }
     #video-mapa-normal { position:absolute; inset:0; z-index:0; width:100%; height:100%; object-fit:cover; pointer-events:none; }
     #ponte-mapa-normal { position:absolute; z-index:2; left:-10%; bottom:-4%; width:120%; height:auto; pointer-events:none; }
@@ -53,7 +41,17 @@
   <main id="palco">
     <section class="tela ativa" id="tela-inicial" aria-label="Tela inicial"><video id="video-cenario" src="img/cenario_janela_vidro.mp4" autoplay muted loop playsinline preload="auto" aria-hidden="true"></video><img id="fachada-inicial" src="img/Fachada%20Kawaii%20de%20Doceria%20Pastel.png" alt="" /><canvas id="efeitos-inicial" aria-hidden="true"></canvas><img id="logo-bolo" src="img/Logo%20de%20Bolo%20Kawaii%20com%20Morangos.png" alt="Syncolatie" /><img class="botao-inicial" data-botao="jogar" src="img/botao_jogar%20(1).png" alt="" /><img class="botao-inicial" data-botao="ranking" src="img/botao_ranking.png" alt="" /><img class="botao-inicial" data-botao="personalizar" src="img/botao_escolher_personagem.png" alt="" /></section>
     <section class="tela" id="tela-personalizar" aria-label="Personalizar personagem"></section>
-    <section class="tela" id="tela-ranking" aria-label="Ranking"><div class="ranking-painel"><h1>RANKING</h1><p class="ranking-subtitulo">Melhores pontuações deste navegador</p><ol id="lista-ranking"></ol><button id="voltar-ranking" type="button">VOLTAR</button></div></section>
+    <section class="tela" id="tela-ranking" aria-labelledby="titulo-ranking">
+      <div class="ranking-painel">
+        <div class="ranking-conteudo">
+          <h1 id="titulo-ranking">Ranking</h1>
+          <ol id="lista-ranking" aria-label="Melhores pontua&ccedil;&otilde;es deste navegador"></ol>
+        </div>
+      </div>
+      <button id="voltar-ranking" type="button">
+        <img src="img/botaovoltaranking.png" alt="Voltar ao menu inicial" width="1536" height="1024">
+      </button>
+    </section>
     <section class="tela" id="tela-fases" aria-label="Mapa de fases">
       <video id="video-mapa-normal" src="img/syncolatie_fundo_chocolate.mp4" autoplay muted loop playsinline preload="auto" aria-hidden="true"></video>
       <img id="ponte-mapa-normal" src="img/mapanormalponte.png" alt="Ponte de chocolate com pilastras" />
@@ -68,21 +66,26 @@
       <video id="video-nivel" src="img/syncolatie_fundo_bolos.mp4" autoplay muted loop playsinline preload="auto" aria-hidden="true"></video>
       <img id="fundo-nivel" src="img/fundoescolhernivel-overlay.png" alt="" />
       <img id="titulo-nivel" src="img/botaoescolhaadificuldade.png" alt="Escolha a dificuldade" />
-      <img id="bolos-nivel" src="img/3cardadificuldade.png" alt="" />
-      <button class="config-opcao bolo-facil" data-dificuldade="facil" aria-label="Dificuldade f&#225;cil"></button>
-      <button class="config-opcao bolo-normal" data-dificuldade="normal" aria-label="Dificuldade normal"></button>
-      <button class="config-opcao bolo-dificil" data-dificuldade="dificil" aria-label="Dificuldade dif&#237;cil"></button>
+      <div id="bolos-nivel">
+        <button class="bolo-facil" data-dificuldade="facil" aria-label="Dificuldade f&#225;cil"></button>
+        <button class="bolo-normal" data-dificuldade="normal" aria-label="Dificuldade normal"></button>
+        <button class="bolo-dificil" data-dificuldade="dificil" aria-label="Dificuldade dif&#237;cil"></button>
+      </div>
       <button class="config-opcao disco-journey" data-musica="0" aria-label="Sweet Journey"><span>Sweet Journey</span></button>
       <button class="config-opcao disco-dream" data-musica="1" aria-label="Candy Dream"><span>Candy Dream</span></button>
       <button class="config-opcao disco-town" data-musica="2" aria-label="Strawberry Town"><span>Strawberry Town</span></button>
-      <button class="config-voltar" type="button">VOLTAR</button>
-    </section>    <section class="tela" id="tela-jogo" aria-label="Jogo"><video id="video-jogo" src="img/fundo_janela.mp4" autoplay muted loop playsinline preload="auto" aria-hidden="true"></video><canvas id="cv-jogo" width="1672" height="941"></canvas></section>
+      <button class="config-voltar" type="button" aria-label="Voltar"><img src="img/botaodevoltarescolherdificuldade.png" alt="" width="1774" height="887"><span>VOLTAR</span></button>
+    </section>    <section class="tela" id="tela-jogo" aria-label="Jogo"><video id="video-jogo" src="img/fundo_janela.mp4" autoplay muted loop playsinline preload="auto" aria-hidden="true"></video><canvas id="cv-jogo" width="1672" height="941"></canvas>
+      <div id="inicio-corrida" role="status" aria-label="Preparando a partida" hidden>
+        <strong id="contagem-corrida" aria-hidden="true">3</strong>
+      </div>
+    </section>
     <div id="aviso" role="status"></div>
   </main>
   <script src="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/gsap.min.js"></script>
-  <script src="js/jogo.js?v=20261128c"></script>
+  <script src="js/jogo.js?v=20261129-ranking"></script>
   <script src="js/personagens.js?v=20261124g"></script>
-  <script src="js/corrida.js?v=20261128z7"></script>
+  <script src="js/corrida.js?v=20261129z27"></script>
 </body>
 </html>
