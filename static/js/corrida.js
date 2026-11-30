@@ -2,12 +2,26 @@
 const Corrida = (() => {
   const cv = document.getElementById('cv-jogo'), g = cv.getContext('2d'), videoJogo = document.getElementById('video-jogo');
   const CW = 1672, CH = 941, FLOOR = 650, HITX = 520, PX = 270, VEL = 780;
+  const videoBoss = document.getElementById('video-boss');
+  const ANTECEDENCIA_VISIVEL = (CW + 90 - HITX) / VEL;
+  const TEMPO_CHEGADA_NOTA = (HITX + 90) / VEL;
+  const formNomeRanking = document.getElementById('form-nome-ranking');
+  const nomePartida = document.getElementById('nome-partida');
+  const botaoSalvarRanking = formNomeRanking.querySelector('button');
   const RAIO_ALVO = 36;
   const ALTURAS_ALVO = [FLOOR - 18, 350];
   const CORES_ALVO = ['#72d9ff', '#ffc24d'];
   const CORES_RASTRO_DOCES = ['#ff1688', '#00dcff', '#ffd400', '#9f2bff', '#42f000', '#ff5c18'];
 
-  function usarFaixaAnalisada() { return ['facil','normal','dificil'].includes(dificuldadeJogo) && [3, 5].includes(musicaJogo); }
+  const ARQUIVOS_FAIXAS_ANALISADAS = new Map([
+    [0, "TWICE「Candy Pop」Dance Practice ver. - TWICE JAPAN OFFICIAL YouTube Channel.mp3"],
+    [1, 'apt.mp3'],
+    [2, "068. Death By Glamour (UNDERTALE Soundtrack) - Toby Fox - Toby Fox (1).mp3"],
+    [3, 'beyondtheway.mp3'],
+    [4, "＋♂ - Giga.mp3"],
+    [5, 'bringiton.mp3']
+  ]);
+  function usarFaixaAnalisada() { return ['facil','normal','dificil'].includes(dificuldadeJogo) && ARQUIVOS_FAIXAS_ANALISADAS.has(musicaJogo); }
   function usarPadraoBringItOn() { return usarFaixaAnalisada(); }
   function alturasAlvo() { return musicaJogo === 5 && usarFaixaAnalisada() ? [FLOOR + 5, 278] : ALTURAS_ALVO; }
   function corAlvo(lane) { return musicaJogo === 5 && usarFaixaAnalisada() ? (lane ? '#ffc62f' : '#58dcff') : CORES_ALVO[lane]; }
@@ -29,8 +43,8 @@ const Corrida = (() => {
   let ac, T0, rodando = false, pausado = false, fimTela = null, auto = false, raf = 0, timer = 0, proxStep = 0, pontuacaoRegistrada = false, faixaJogador = 0, inicioPuloBoss = -9;
   let faixaAnalisada = null, batidasAnalisadas = [], periodoAnalisado = .5, fonteFaixaAnalisada = null, faixaAnalisadaTocando = false;
   const cacheFaixasAnalisadas = new Map(), promessasFaixasAnalisadas = new Map();
-  let rastroAtivo = null, animacaoSoltarRastro = null;
-  let notas, efeitos, popups, placar, bgPronto, plataformaJogo = null, mapaCarregado = false, poses = null, posesId = '', hurtT = -9, ataque = { t: -9, lane: 0 }, videoTransicao = null;
+  let rastroAtivo = null, animacaoSoltarRastro = null, primeiraNotaPendente = 0;
+  let notas, efeitos, popups, placar, bgPronto, plataformaJogo = null, mapaCarregado = false, poses = null, posesId = '', hurtT = -9, ataque = { t: -9, lane: 0 };
   let spriteScore = null, spriteVida = null, spritePausa = null, spriteCombo = null, spritePonteChocolate = null, spritePonteDificil = null, spriteJanelasChocolate = null, spriteVidaChocolate = null, spriteJanelasDificil = null, spriteVidaDificil = null, spritesIngredientes = [], spritesOverlay = {};
   let bossSprites = { idle:[], dano:[], derrota:[], ataque:[], pulo:[] }, poderesBoss = {}, spriteVidaBoss = null, boss = null, tirosBoss = [];
   const PERSONAGENS = {
@@ -118,18 +132,20 @@ const Corrida = (() => {
 
   function novoJogo() {
     notas = []; efeitos = []; popups = []; tirosBoss = []; boss = { ativo:false, ingredientesDerrotados:0, hp:18, hpVisual:18, hpMax:18, derrotadoEm:null, proximoDano:-1, proximoAtaque:0, intervaloAtaque:INTERVALO_ATAQUE_BOSS, dispararEm:0, lane:0, posicao:0, desvioDe:0, desvioAte:-1, desvioInicio:-1, desvioAnim:null, puloValor:null, avisoAte:0, avisoEscala:1, ataqueInicio:-1, ultimoTiro:-1, xAtual:1250, yAtual:510 };
-    videoTransicao = null;
-    const videoInicial = dificuldadeJogo === 'normal' ? 'img/syncolatie_fundo_chocolate.mp4' : 'img/fundo_janela.mp4';
-    if (videoJogo && videoJogo.getAttribute('src') !== videoInicial) { videoJogo.src=videoInicial; videoJogo.load(); videoJogo.play().catch(()=>{}); }
+    primeiraNotaPendente = 0;
     FIM = (4 + SEQ.length * 4) * SPB + 1.5;
     if (usarFaixaAnalisada() && faixaAnalisada && batidasAnalisadas.length) {
       notas = [];
-      const tempoDeChegada = (HITX + 90) / VEL;
+      const tempoDeChegada = TEMPO_CHEGADA_NOTA;
       if (dificuldadeJogo !== 'facil') {
-        const proporcaoContratempos = dificuldadeJogo === 'dificil' ? .9 : .2;
+        const proporcaoContratempos = dificuldadeJogo === 'dificil' ? .72 : .2;
         const batidasElegiveis = batidasAnalisadas.map((b, i) => ({ b, i }))
           .filter(({ b }) => b.t < faixaAnalisada.duration - 2 && b.tContratempo < faixaAnalisada.duration - 2);
-        const contratempoSelecionado = new Set([...batidasElegiveis]
+        const contratempoSelecionado = new Set(batidasElegiveis
+          .filter(({ b, i }) => b.intensidadeContratempo > 0
+            && b.intensidadeContratempo >= .2 * b.intensidade
+            && b.tContratempo - b.t >= .12
+            && (batidasAnalisadas[i + 1]?.t ?? Infinity) - b.tContratempo >= .12)
           .sort((a, b) => b.b.intensidadeContratempo - a.b.intensidadeContratempo)
           .slice(0, Math.floor(batidasElegiveis.length * proporcaoContratempos)).map(({ i }) => i));
         const indicesDuplos = dificuldadeJogo === 'dificil'
@@ -159,16 +175,14 @@ const Corrida = (() => {
           }
         }
       } else {
-        const intensidades = batidasAnalisadas.map(b => b.intensidade).filter(v => v > 0).sort((a, b) => a - b);
-        const limiarForte = intensidades[Math.floor(Math.max(0, intensidades.length - 1) * .68)] ?? Infinity;
-        let numeroNotaBringItOn = 0;
-        batidasAnalisadas.forEach((batida, i) => {
-          if (i % 2 !== 0 && i % 8 !== 3 || batida.t >= faixaAnalisada.duration - .5) return;
-          const lane = numeroNotaBringItOn++ % 2, t = batida.t + tempoDeChegada;
-          const dupla = batida.intensidade >= limiarForte;
-          notas.push({ t, lane, feito:false, dupla });
-          if (dupla) notas.push({ t, lane:1 - lane, feito:false, dupla:true });
-        });
+        let lane = 0;
+        const batidasJogaveis = batidasAnalisadas.filter(b => b.t < faixaAnalisada.duration - .5);
+        for (let i = 0; i < batidasJogaveis.length; i += 2) {
+          const primeira = batidasJogaveis[i], segunda = batidasJogaveis[i + 1];
+          const batida = segunda && segunda.intensidade > primeira.intensidade * 1.5 ? segunda : primeira;
+          notas.push({ t:batida.t + tempoDeChegada, lane, feito:false });
+          lane = 1 - lane;
+        }
       }
       const maxEnergia = Math.max(...batidasAnalisadas.map(b => b.energia), .001);
       const maxOnset = Math.max(...batidasAnalisadas.map(b => b.intensidade), .001);
@@ -177,22 +191,19 @@ const Corrida = (() => {
         : Math.max(6, Math.min(14, Math.floor(faixaAnalisada.duration / 14)));
       const intervaloRastros = faixaAnalisada.duration / (quantidadeRastros + 1);
       const duracaoRastro = Math.min(2.4, Math.max(1.8, periodoAnalisado * 4.2));
-      const usados = new Set();
       const rastrosCriados = [];
+      const candidatosRastro = batidasAnalisadas.filter(b => b.t < faixaAnalisada.duration - duracaoRastro - 1);
       for (let i = 0; i < quantidadeRastros; i++) {
         const alvoTempo = intervaloRastros * (i + 1);
-        const candidatos = batidasAnalisadas.map((batida, indice) => ({ batida, indice }))
-          .filter(({ batida, indice }) => !usados.has(indice) && batida.t >= alvoTempo - 2.5 && batida.t <= alvoTempo + 2.5 && batida.t < faixaAnalisada.duration - duracaoRastro - 1);
-        const escolhido = candidatos.sort((a, b) => {
-          const notaA = a.batida.intensidade / maxOnset - .55 * a.batida.energia / maxEnergia;
-          const notaB = b.batida.intensidade / maxOnset - .55 * b.batida.energia / maxEnergia;
-          return notaA - notaB;
-        })[0] || batidasAnalisadas.map((batida, indice) => ({ batida, indice }))
-          .filter(({ batida, indice }) => !usados.has(indice) && batida.t < faixaAnalisada.duration - duracaoRastro - 1)
-          .sort((a, b) => Math.abs(a.batida.t - alvoTempo) - Math.abs(b.batida.t - alvoTempo))[0];
+        const janela = Math.min(2.5, intervaloRastros / 3);
+        const avaliar = b => b.intensidade / maxOnset + .35 * b.energia / maxEnergia - .25 * Math.abs(b.t - alvoTempo) / janela;
+        const anterior = rastrosCriados.at(-1);
+        const escolhido = candidatosRastro
+          .filter(b => Math.abs(b.t - alvoTempo) <= janela
+            && (!anterior || b.t + tempoDeChegada >= anterior.t + anterior.duracao + .35))
+          .sort((a, b) => avaliar(b) - avaliar(a))[0];
         if (!escolhido) continue;
-        usados.add(escolhido.indice);
-        const t = escolhido.batida.t + tempoDeChegada, lane = i % 2;
+        const t = escolhido.t + tempoDeChegada, lane = rastrosCriados.length % 2;
         if (dificuldadeJogo !== 'dificil') notas = notas.filter(n => n.t < t - .12 || n.t > t + duracaoRastro + .12);
         const rastro = { t, lane, duracao:duracaoRastro, feito:false };
         notas.push(rastro); rastrosCriados.push(rastro);
@@ -200,7 +211,7 @@ const Corrida = (() => {
       if (dificuldadeJogo === 'dificil') {
         const remover = new Set(), duplosResolvidos = new Set();
         for (const rastro of rastrosCriados) for (const nota of notas) {
-          if (nota.duracao || nota.t < rastro.t || nota.t > rastro.t + rastro.duracao) continue;
+          if (nota.duracao || nota.t < rastro.t - JAN || nota.t > rastro.t + rastro.duracao) continue;
           if (!nota.dupla) { nota.lane = 1 - rastro.lane; continue; }
           if (duplosResolvidos.has(nota.t)) continue;
           duplosResolvidos.add(nota.t);
@@ -213,21 +224,43 @@ const Corrida = (() => {
         }
         if (remover.size) notas = notas.filter(n => !remover.has(n));
       }
-      notas.sort((a, b) => a.t - b.t);
-      FIM = dificuldadeJogo === 'dificil' ? faixaAnalisada.duration + .35 : faixaAnalisada.duration + tempoDeChegada + 1.5;
+
+      FIM = dificuldadeJogo === 'dificil' ? faixaAnalisada.duration + tempoDeChegada + .35 : faixaAnalisada.duration + tempoDeChegada + 1.5;
     } else {
       SEQ.forEach((p, bar) => PADROES[p].forEach(([b, lane], i) => { if (dificuldadeJogo === 'facil' && (i + bar) % 6 === 5) return; const t = (4 + bar * 4 + b) * SPB; notas.push({ t, lane, feito: false }); if (dificuldadeJogo === 'dificil' && i % 2 === 1 && t + SPB / 2 < (4 + SEQ.length * 4) * SPB) notas.push({ t: t + SPB / 2, lane: 1 - lane, feito: false }); }));
     }
+    notas.sort((a, b) => a.t - b.t);
     placar = { score: 0, combo: 0, maxCombo: 0, hp: 250, fever: 0, perfect: 0, great: 0, miss: 0 };
     fimTela = null; pausado = false; proxStep = 0; pontuacaoRegistrada = false; hurtT = -9; ataque = { t: -9, lane: 0 }; faixaJogador = 0; inicioPuloBoss=-9; rastroAtivo=null; animacaoSoltarRastro=null;
     ultimoAcertoPorFaixa.fill(-Infinity);
   }
-  function trocarVideoDeFundo(src,t) {
-    let quadroAnterior=null;
-    if(videoJogo && videoJogo.readyState>=2){quadroAnterior=document.createElement('canvas');quadroAnterior.width=CW;quadroAnterior.height=CH;try{quadroAnterior.getContext('2d').drawImage(videoJogo,0,0,CW,CH);}catch{quadroAnterior=null;}}
-    videoTransicao=quadroAnterior?{quadro:quadroAnterior,inicio:t}:null;
-    videoJogo.src=src;videoJogo.load();videoJogo.play().catch(()=>{});
+  let sessaoVideoBoss = 0;
+
+  function esconderVideoBoss() {
+    sessaoVideoBoss++;
+    videoBoss.classList.remove('visivel');
+    videoBoss.pause();
   }
+
+  async function mostrarVideoBoss() {
+    const sessao = ++sessaoVideoBoss;
+    try {
+      videoBoss.currentTime = 0;
+      await videoBoss.play();
+    } catch {
+      return;
+    }
+    const revelar = () => {
+      if (sessao === sessaoVideoBoss) videoBoss.classList.add('visivel');
+    };
+    if (videoBoss.requestVideoFrameCallback) videoBoss.requestVideoFrameCallback(revelar);
+    else revelar();
+  }
+
+  videoBoss.addEventListener('transitionend', e => {
+    if (e.propertyName === 'opacity' && videoBoss.classList.contains('visivel')) videoJogo.pause();
+  });
+
   const tempo = () => ac.currentTime - T0;
 
   function detectarBatidas(buffer) {
@@ -261,8 +294,10 @@ const Corrida = (() => {
     }
     const duracaoQuadro = passo / buffer.sampleRate, batidas = [];
     for (let i = melhorFase; i < quadros; i += melhorLag) {
-      let intensidade = 0, somaEnergia = 0, amostras = 0;
-      for (let d = -2; d <= 2; d++) intensidade = Math.max(intensidade, onset[Math.max(0, Math.min(quadros - 1, i + d))]);
+      let pico = i, somaEnergia = 0, amostras = 0;
+      for (let j = Math.max(0, i - 3); j <= Math.min(quadros - 1, i + 3); j++) {
+        if (onset[j] > onset[pico]) pico = j;
+      }
       for (let d = 0; d < melhorLag && i + d < quadros; d++) { somaEnergia += energia[i + d]; amostras++; }
       const meio = i + Math.floor(melhorLag / 2);
       let indiceContratempo = meio, intensidadeContratempo = 0;
@@ -271,12 +306,24 @@ const Corrida = (() => {
         if (onset[candidato] > intensidadeContratempo) { intensidadeContratempo = onset[candidato]; indiceContratempo = candidato; }
       }
       batidas.push({
-        t:i * duracaoQuadro, intensidade, energia:somaEnergia / Math.max(1, amostras),
+        t:pico * duracaoQuadro, intensidade:onset[pico], energia:somaEnergia / Math.max(1, amostras),
         tContratempo:indiceContratempo * duracaoQuadro, intensidadeContratempo
       });
     }
     return batidas;
   }
+  function primeiraMetadeDoAudio(buffer) {
+    const comprimento = Math.max(1, Math.floor(buffer.length / 2));
+    const trecho = ac.createBuffer(buffer.numberOfChannels, comprimento, buffer.sampleRate);
+    const amostrasFade = Math.min(comprimento, Math.round(buffer.sampleRate * .04));
+    for (let canal = 0; canal < trecho.numberOfChannels; canal++) {
+      const amostras = trecho.getChannelData(canal);
+      amostras.set(buffer.getChannelData(canal).subarray(0, comprimento));
+      for (let i = 0; i < amostrasFade; i++) amostras[comprimento - 1 - i] *= i / amostrasFade;
+    }
+    return trecho;
+  }
+
   async function prepararFaixaAnalisada() {
     const indice = musicaJogo;
     const emCache = cacheFaixasAnalisadas.get(indice);
@@ -285,13 +332,14 @@ const Corrida = (() => {
       return faixaAnalisada;
     }
     if (promessasFaixasAnalisadas.has(indice)) return promessasFaixasAnalisadas.get(indice);
-    const arquivo = indice === 3 ? 'beyondtheway.mp3' : 'bringiton.mp3';
-    const carregarFaixaAnalisada = fetch('musics/' + arquivo)
+    const arquivo = ARQUIVOS_FAIXAS_ANALISADAS.get(indice);
+    const carregarFaixaAnalisada = fetch('musics/' + encodeURIComponent(arquivo))
       .then(resposta => { if (!resposta.ok) throw new Error('Faixa ' + arquivo + ' não encontrada'); return resposta.arrayBuffer(); })
       .then(dados => ac.decodeAudioData(dados))
+      .then(primeiraMetadeDoAudio)
       .then(buffer => {
         const batidas = detectarBatidas(buffer);
-        const periodo = batidas.length > 1 ? batidas[1].t - batidas[0].t : .5;
+        const periodo = batidas.length > 1 ? (batidas.at(-1).t - batidas[0].t) / (batidas.length - 1) : .5;
         cacheFaixasAnalisadas.set(indice, { buffer, batidas, periodo });
         if (musicaJogo === indice) { faixaAnalisada = buffer; batidasAnalisadas = batidas; periodoAnalisado = periodo; }
         return buffer;
@@ -303,8 +351,8 @@ const Corrida = (() => {
   }
   function iniciarFaixaAnalisada() {
     if (!(usarFaixaAnalisada() && faixaAnalisada)) return;
-    fonteFaixaAnalisada = ac.createBufferSource(); fonteFaixaAnalisada.buffer = faixaAnalisada; fonteFaixaAnalisada.loop = dificuldadeJogo === 'dificil'; fonteFaixaAnalisada.connect(ac.destination);
-    fonteFaixaAnalisada.start(T0); faixaAnalisadaTocando = true;
+    fonteFaixaAnalisada = ac.createBufferSource(); fonteFaixaAnalisada.buffer = faixaAnalisada; fonteFaixaAnalisada.connect(ac.destination);
+    fonteFaixaAnalisada.start(T0 + TEMPO_CHEGADA_NOTA); faixaAnalisadaTocando = true;
   }
   function pararFaixaAnalisada() {
     if (fonteFaixaAnalisada) { try { fonteFaixaAnalisada.stop(); } catch {} fonteFaixaAnalisada.disconnect(); fonteFaixaAnalisada = null; }
@@ -490,17 +538,20 @@ const Corrida = (() => {
       const larguraRastro = n.duracao * VEL, comeco = Math.max(0, x), fim = Math.min(CW, x + larguraRastro);
       if (fim > comeco) {
         const cor = corDoBixinho(n), fase = ((t / periodoAnalisado) % 1) * 48;
-        g.save(); g.shadowColor = cor; g.shadowBlur = 30; g.globalAlpha = .98;
+        g.save();
+        g.fillStyle = cor; g.globalAlpha = .22;
+        g.beginPath(); g.roundRect(comeco, y - 29, fim - comeco, 58, 29); g.fill();
+        g.globalAlpha = .98;
         const grad = g.createLinearGradient(comeco, y, fim, y);
         grad.addColorStop(0, 'rgba(255,255,255,.98)'); grad.addColorStop(.16, cor); grad.addColorStop(.82, cor); grad.addColorStop(1, 'rgba(255,255,255,.92)');
         g.fillStyle = grad; g.beginPath(); g.roundRect(comeco, y - 23, fim - comeco, 46, 23); g.fill();
-        g.shadowBlur = 0; g.globalAlpha = .9; g.fillStyle = '#fff';
+        g.globalAlpha = .9; g.fillStyle = '#fff';
         for (let px = comeco + ((48 - fase) % 48); px < fim; px += 48) {
           const py = y + Math.sin(px * .045 + t * 7) * 9;
           g.beginPath(); g.arc(px, py, 5 + Math.sin(t * 8 + px), 0, Math.PI * 2); g.fill();
         }
         const ponta = x + larguraRastro;
-        if (ponta >= 0 && ponta <= CW) { g.shadowColor=cor; g.shadowBlur=24; g.beginPath(); g.arc(ponta, y, 12 + Math.sin(t * Math.PI * 2 / periodoAnalisado) * 3, 0, Math.PI * 2); g.fill(); }
+        if (ponta >= 0 && ponta <= CW) { g.beginPath(); g.arc(ponta, y, 12 + Math.sin(t * Math.PI * 2 / periodoAnalisado) * 3, 0, Math.PI * 2); g.fill(); }
         g.restore();
       }
     }
@@ -612,7 +663,7 @@ const Corrida = (() => {
   function jogador(t) {
     const dA = t - ataque.t, dH = t - hurtT, ativo = rodando && !pausado && !fimTela;
     const segurandoRastro = rastroAtivo?.segurando && usarPadraoBringItOn();
-    let nome, pulo = 0, dx = 0, alfa = 1;
+    let nome, pulo = 0, dx = 0;
     if (fimTela) nome = fimTela.venceu ? 'jump' : 'hurt';
     else if (pausado) nome = 'idle';
     else if (segurandoRastro) {
@@ -621,11 +672,11 @@ const Corrida = (() => {
       pulo = rastroAtivo.lane ? 145 + balanco : 0;
       dx = balanco * .45;
     }
-    else if (dH >= 0 && dH < .24) { nome = 'hurt'; dx = -28 * (1 - dH / .24); alfa = Math.floor(dH * 18) % 2 ? .45 : 1; }
+    else if (dH >= 0 && dH < .24) { nome = 'hurt'; dx = -24 * Math.sin(dH / .24 * Math.PI); }
     else if (boss?.ativo && faixaJogador === 1) { const arco=Math.min(1,Math.max(0,(t-inicioPuloBoss)/.84)); pulo=(boss.puloValor ?? Math.sin(arco*Math.PI))*180; nome='jump'; }
     else if (ataque.lane === 1 && dA >= 0 && dA < .45) { pulo = Math.sin(dA / .45 * Math.PI) * 190; nome = dA < .08 ? 'run3' : 'jump'; }
-    else if (ataque.lane === 0 && dA >= 0 && dA < .26) { nome = 'kick'; dx = 18; }
-    else nome = 'run' + (Math.floor(t * 12) % 4);
+    else if (ataque.lane === 0 && dA >= 0 && dA < .26) { nome = 'kick'; dx = 22 * Math.sin(dA / .26 * Math.PI); }
+    else nome = 'run' + (Math.floor(Math.max(0, t) * 12) % 4);
     const im = poses && poses[nome]; if (!im) return;
     const baseH = poses.idle.naturalHeight || poses.idle.height, iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height;
     const esc = 330 / baseH, w = iw * esc, h = ih * esc;
@@ -634,7 +685,7 @@ const Corrida = (() => {
       ? Math.sin(t * 6 * Math.PI) * 9 : 0;
     const px = PX + dx + passada, base = FLOOR + 40 - pulo - quica;
     g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(PX + passada, FLOOR + 42, 80 - pulo / 6, 14, 0, 0, 7); g.fill();
-    g.save(); g.globalAlpha = alfa;
+    g.save();
     if (segurandoRastro) {
       const pulso = 1 + Math.sin(t * Math.PI * 2 / periodoAnalisado) * .035;
       g.translate(px, base - h / 2); g.rotate(Math.sin(t * 6) * .035); g.scale(pulso, 1 / pulso);
@@ -770,16 +821,36 @@ const Corrida = (() => {
     desenharBotaoCanvas('continuar', spritesOverlay['botao_continuar.png'], 330, centroBotoes - 123 / 2, 455, 123, 'JOGAR DE NOVO', '#ff2fa8');
     desenharBotaoCanvas('menu', spritesOverlay['botao_menu.png'], 887, centroBotoes - 114 / 2, 455, 114, 'MENU', '#6a4be0');
   }
+  let botoesArcadePressionados = new Set();
+
+  function lerBotoesArcade() {
+    const pressionados = new Set();
+    for (const controle of navigator.getGamepads?.() || []) {
+      if (!controle?.connected) continue;
+      // Botões 1 e 2 no Windows correspondem aos índices 0 e 1.
+      for (const faixa of [0, 1]) {
+        if (!controle.buttons[faixa]?.pressed) continue;
+        const entrada = `arcade:${controle.index}:${faixa}`;
+        pressionados.add(entrada);
+        if (!botoesArcadePressionados.has(entrada)) bater(faixa, entrada);
+      }
+    }
+    for (const entrada of botoesArcadePressionados) {
+      if (!pressionados.has(entrada)) soltarRastro(entrada);
+    }
+    botoesArcadePressionados = pressionados;
+  }
+
   function quadro() {
     raf = requestAnimationFrame(quadro);
     const t = tempo();
-    if (!pausado && !fimTela) { logica(t); }
+    if (!pausado && !fimTela) {
+      lerBotoesArcade();
+      logica(t);
+    }
     atualizarHoverCanvas();
-    g.save(); const dh = t - hurtT; if (dh >= 0 && dh < .14 && !pausado) g.translate((Math.random() - .5) * 8, (Math.random() - .5) * 5);
-    if (videoJogo && videoJogo.readyState >= 2) {
-      g.drawImage(videoJogo,0,0,CW,CH);
-      if(videoTransicao){const a=Math.min(1,Math.max(0,(t-videoTransicao.inicio)/.8));if(a<1){g.save();g.globalAlpha=1-a;g.drawImage(videoTransicao.quadro,0,0,CW,CH);g.restore();}else videoTransicao=null;}
-    } else if(videoTransicao) g.drawImage(videoTransicao.quadro,0,0,CW,CH); else { g.fillStyle = '#ffe8f4'; g.fillRect(0, 0, CW, CH); }
+    g.clearRect(0, 0, CW, CH);
+    g.save();
     if (dificuldadeJogo === 'normal' || dificuldadeJogo === 'dificil') {
       const dificil = dificuldadeJogo === 'dificil';
       const janelas = dificil ? spriteJanelasDificil : spriteJanelasChocolate;
@@ -808,7 +879,11 @@ const Corrida = (() => {
       }
     }
     ambiente(t);
-    for (const n of notas) if (!n.feito) inimigo(n, t);
+    for (let i = primeiraNotaPendente; i < notas.length; i++) {
+      const nota = notas[i];
+      if (nota.t > t + ANTECEDENCIA_VISIVEL) break;
+      if (!nota.feito) inimigo(nota, t);
+    }
     desenharBoss(t); desenharTirosBoss(t);
     alturasAlvo().forEach((_, lane) => {
       const y = alturaAlvo(lane, t);
@@ -860,7 +935,7 @@ const Corrida = (() => {
     popups = popups.filter(p => t - p.t0 < .6);
     for (const p of popups) { const a = (t - p.t0) / .6, badge = spritesOverlay[p.tipo === 'perfect' ? 'perfeito.png' : p.tipo === 'great' ? 'great.png' : 'miss.png']; g.globalAlpha = 1 - a; if (badge) g.drawImage(badge, HITX - 75, p.y - 48 - a * 55, 150, 96); else texto(p.txt, HITX - 120, p.y - a * 60, 64, p.cor, '#7a1052', 'center'); g.globalAlpha = 1; }
     g.restore();
-    if (t - hurtT >= 0 && t - hurtT < .15 && !pausado) { g.fillStyle = `rgba(255,30,60,${.2 * (1 - (t - hurtT) / .15)})`; g.fillRect(0, 0, CW, CH); }
+
     hud(t);
     if (boss?.ativo && boss.derrotadoEm === null) {
       g.save();
@@ -919,7 +994,9 @@ const Corrida = (() => {
   }
   function logica(t) {
     if (boss?.ativo && faixaJogador===1 && t-inicioPuloBoss>=.84) { faixaJogador=0; inicioPuloBoss=-9; }
-    for (const n of notas) {
+    for (let i = primeiraNotaPendente; i < notas.length; i++) {
+      const n = notas[i];
+      if (n.t > t) break;
       if (n.feito) continue;
       if (n.segurando) {
         if (t >= n.proximoConfete) { emitirConfeteRastro(n, t, 4); n.proximoConfete = t + .12; }
@@ -930,17 +1007,24 @@ const Corrida = (() => {
       if (auto && t >= n.t) { acertar(n, 0, t); continue; }
       if (t > n.t + JAN) { n.feito = true; placar.combo = 0; placar.miss++; popups.push({ t0:t, tipo:'miss', txt:'MISS', cor:'#72aaff', y:alturaAlvo(n.lane, t) - 78 }); placar.hp -= dificuldadeJogo === 'dificil' && usarFaixaAnalisada() ? 5 : 20; hurtT = t; placar.fever = Math.max(0, placar.fever - 10); sfx(110, .15, 'sawtooth', .08); }
     }
+    while (notas[primeiraNotaPendente]?.feito) primeiraNotaPendente++;
     const bossAposMusica = dificuldadeJogo === 'dificil' && usarFaixaAnalisada();
     if (dificuldadeJogo === 'dificil' && boss && !boss.ativo && (bossAposMusica ? t >= FIM : boss.ingredientesDerrotados >= INGREDIENTES_ANTES_DO_BOSS)) {
       boss.ativo = true; boss.proximoAtaque = t + 2; popups.push({t0:t,tipo:'great',txt:'O BOSS CHEGOU!',cor:'#ff4a9b',y:270});
-      for (const ingrediente of notas) ingrediente.feito = true;
-      if (videoJogo && videoJogo.getAttribute('src') !== 'img/syncolatie_mapa_dificil.mp4') trocarVideoDeFundo('img/syncolatie_mapa_dificil.mp4',t);
+      primeiraNotaPendente = notas.length;
+      rastroAtivo = null;
+      mostrarVideoBoss();
     }
     atualizarAtaqueBoss(t);
     resolverTirosBoss(t);
     if (placar.hp <= 0) fimTela = { venceu: false };
     else if ((boss?.derrotadoEm != null && t - boss.derrotadoEm > 1.4) || (t > FIM && dificuldadeJogo !== 'dificil')) fimTela = { venceu:true };
-    if (fimTela && !pontuacaoRegistrada && !auto) { pontuacaoRegistrada = true; if (typeof registrarPontuacao === 'function') registrarPontuacao(placar.score); }
+    if (fimTela && !auto) {
+      formNomeRanking.reset();
+      nomePartida.disabled = botaoSalvarRanking.disabled = false;
+      botaoSalvarRanking.textContent = 'Salvar no ranking';
+      formNomeRanking.hidden = false;
+    }
     musica(t);
   }
   function bater(lane, entrada = 'pointer') {
@@ -1024,17 +1108,15 @@ const Corrida = (() => {
     JAN = dificuldadeJogo === 'facil' ? 0.19 : faixaEspecialDificil ? 0.065 : dificuldadeJogo === 'dificil' ? 0.10 : faixaEspecialNormal ? 0.12 : 0.14;
     PERF = dificuldadeJogo === 'facil' ? 0.09 : faixaEspecialDificil ? 0.03 : dificuldadeJogo === 'dificil' ? 0.05 : faixaEspecialNormal ? 0.06 : 0.07;
     const videoSrc = dificuldadeJogo === 'normal' ? 'img/syncolatie_fundo_chocolate.mp4' : 'img/fundo_janela.mp4';
-    if (videoJogo && videoJogo.getAttribute('src') !== videoSrc) { videoJogo.src=videoSrc; videoJogo.load(); videoJogo.play().catch(()=>{}); }
+    if (videoJogo.getAttribute('src') !== videoSrc) videoJogo.src = videoSrc;
   }
   async function iniciar() {
     if (rodando || inicioPendente) return;
     const inicio = Symbol();
     inicioPendente = inicio;
     const contagem = contarInicio(inicio);
-    if (videoJogo) {
-      videoJogo.muted = true;
-      videoJogo.play().catch(() => {});
-    }
+    esconderVideoBoss();
+    if (dificuldadeJogo !== 'facil') videoJogo.play().catch(() => {});
     ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') await ac.resume();
     const precisaFaixaAnalisada = usarFaixaAnalisada();
     const carregarFaixa = precisaFaixaAnalisada ? prepararFaixaAnalisada() : Promise.resolve(null);
@@ -1043,7 +1125,7 @@ const Corrida = (() => {
     if (precisaFaixaAnalisada && !faixaCarregada) {
       inicioPendente = null; avisoInicio.hidden = true;
       const avisoAudio = document.getElementById('aviso');
-      const arquivo = musicaJogo === 3 ? 'beyondtheway.mp3' : 'bringiton.mp3';
+      const arquivo = ARQUIVOS_FAIXAS_ANALISADAS.get(musicaJogo);
       avisoAudio.textContent = `Não consegui carregar a música. Confira o arquivo musics/${arquivo}.`;
       avisoAudio.classList.add('mostrar');
       setTimeout(() => avisoAudio.classList.remove('mostrar'), 4000);
@@ -1051,15 +1133,33 @@ const Corrida = (() => {
       return;
     }
     bgPronto = fundo;
+    botoesArcadePressionados.clear();
     novoJogo(); pararFaixaAnalisada();
     T0 = ac.currentTime + .4; iniciarFaixaAnalisada(); rodando = true; cancelAnimationFrame(raf); clearTimeout(timer); quadro();
     inicioPendente = null;
     avisoInicio.hidden = true;
   }
-  function parar() { inicioPendente = null; avisoInicio.hidden = true; rodando = false; rastroAtivo = null; cancelAnimationFrame(raf); pararFaixaAnalisada(); if (ac && ac.state === 'running') ac.suspend().then(() => ac.resume()); proxStep = 1e9; }
-  function reiniciar() { rodando = false; cancelAnimationFrame(raf); proxStep = 0; iniciar(); }
+  function salvarResultado() {
+    if (formNomeRanking.hidden || pontuacaoRegistrada) return;
+    if (!registrarPontuacao(placar.score, nomePartida.value)) {
+      botaoSalvarRanking.textContent = 'Tentar salvar de novo';
+      return;
+    }
+    pontuacaoRegistrada = true;
+    nomePartida.disabled = botaoSalvarRanking.disabled = true;
+    botaoSalvarRanking.textContent = 'Pontuação salva';
+  }
+  formNomeRanking.addEventListener('submit', e => { e.preventDefault(); salvarResultado(); });
+
+  function fecharResultado() {
+    salvarResultado();
+    formNomeRanking.hidden = true;
+  }
+  function parar() { fecharResultado(); esconderVideoBoss(); videoJogo.pause(); inicioPendente = null; avisoInicio.hidden = true; rodando = false; rastroAtivo = null; cancelAnimationFrame(raf); pararFaixaAnalisada(); if (ac && ac.state === 'running') ac.suspend().then(() => ac.resume()); proxStep = 1e9; }
+  function reiniciar() { fecharResultado(); rodando = false; cancelAnimationFrame(raf); proxStep = 0; iniciar(); }
   function pausar() { if (fimTela) return; pausado = !pausado; pausado ? ac.suspend() : ac.resume(); }
   function tecla(e) {
+    if (formNomeRanking.contains(e.target) && e.key !== 'Escape') return;
     if (inicioPendente) return;
     const k = e.key.toLowerCase();
     if (e.repeat) return;

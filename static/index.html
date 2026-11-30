@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Jogo</title>
-  <link rel="stylesheet" href="css/style.css?v=20261129-setas-sem-circulos">
+  <link rel="stylesheet" href="css/style.css?v=20261130-corrida-fluida">
   <link rel="preload" as="image" href="img/preparandoapartida.png">
   <style>
     #tela-personalizar { background-image:none !important; background-color:#24112d; }
@@ -71,7 +71,15 @@
         <button class="bolo-dificil" data-dificuldade="dificil" aria-label="Dificuldade dif&#237;cil"></button>
       </div>
       <button class="config-voltar" type="button" aria-label="Voltar"><img src="img/botaodevoltarescolherdificuldade.png" alt="" width="1774" height="887"><span>VOLTAR</span></button>
-    </section>    <section class="tela" id="tela-jogo" aria-label="Jogo"><video id="video-jogo" src="img/fundo_janela.mp4" autoplay muted loop playsinline preload="auto" aria-hidden="true"></video><canvas id="cv-jogo" width="1672" height="941"></canvas>
+    </section>    <section class="tela" id="tela-jogo" aria-label="Jogo"><video id="video-jogo" src="img/fundo_janela.mp4" muted loop playsinline preload="auto" aria-hidden="true"></video><video id="video-boss" src="img/syncolatie_mapa_dificil.mp4" muted loop playsinline preload="metadata" aria-hidden="true"></video><canvas id="cv-jogo" width="1672" height="941"></canvas>
+      <form id="form-nome-ranking" hidden>
+        <label for="nome-partida" class="nome-ranking-rotulo">Nome ou apelido no ranking</label>
+        <img class="nome-ranking-moldura" src="img/Caixa%20Kawaii%20para%20Inserir%20Nome.png" width="2067" height="761" alt="">
+        <div class="nome-ranking-controles">
+          <input id="nome-partida" name="nome" placeholder="Nome ou apelido" maxlength="16" autocomplete="off">
+          <button type="submit">Salvar no ranking</button>
+        </div>
+      </form>
       <div id="inicio-corrida" role="status" aria-label="Preparando a partida" hidden>
         <strong id="contagem-corrida" aria-hidden="true">3</strong>
       </div>
@@ -80,8 +88,8 @@
   </main>
   <script src="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/gsap.min.js"></script>
-  <script src="js/jogo.js?v=20261129-setas-sem-circulos"></script>
+  <script src="js/jogo.js?v=20261130-mais-faixas"></script>
   <script src="js/personagens.js?v=20261124g"></script>
-  <script src="js/corrida.js?v=20261129-ponte-correndo"></script>
+  <script src="js/corrida.js?v=20261130-corrida-fluida"></script>
 </body>
 </html>

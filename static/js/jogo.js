@@ -1,4 +1,4 @@
-﻿// Coordenadas em pixels da imagem original (1672 x 941)
+// Coordenadas em pixels da imagem original (1672 x 941)
 const W = 1672, H = 941;
 const BASES = ['img/partes/', 'img/partes-m/'];   // 0 = mulher, 1 = homem
 const base = () => BASES[personagem.genero || 0];
@@ -286,12 +286,12 @@ imagemRanking.src = 'img/fundoranking.png';
 
 const RANKING_KEY = 'jogoRankingPorBichinho';
 function lerRanking() { try { const r = JSON.parse(localStorage.getItem(RANKING_KEY) || '[]'); return Array.isArray(r) ? r : []; } catch (e) { return []; } }
-function registrarPontuacao(pontos) {
-  let nome = 'Jogador'; try { nome = (localStorage.getItem('nomeRanking') || nome).trim().slice(0, 16) || 'Jogador'; } catch (e) {}
+function registrarPontuacao(pontos, nomeInformado = '') {
+  const nome = nomeInformado.trim().slice(0, 16) || 'Jogador';
   const r = lerRanking();
   r.push({ nome, pontos: Math.max(0, Math.floor(pontos)), data: Date.now() });
   r.sort((a, b) => b.pontos - a.pontos || a.data - b.data);
-  try { localStorage.setItem(RANKING_KEY, JSON.stringify(r.slice(0, 10))); } catch (e) {}
+  try { localStorage.setItem(RANKING_KEY, JSON.stringify(r.slice(0, 10))); return true; } catch (e) { return false; }
 }
 function atualizarRanking() {
   const lista = document.getElementById('lista-ranking'); lista.replaceChildren();
@@ -502,9 +502,9 @@ document.querySelectorAll('[data-dificuldade]').forEach(botao => botao.addEventL
 const MUSICAS_CARROSSEL = [
   { nome:'Candy Pop - TWICE', disco:'Moldura Doce Candy Pop do TWICE.png', emblema:'Logo Kawaii Candy Pop com Morangos.png', alt:'Candy Pop, TWICE', tema:'twice' },
   { nome:'APT - ROSÉ & Bruno Mars', disco:'discoapt.png', emblema:'Emblema Kawaii APT com Corações e Brilhos.png', alt:'APT, ROSÉ e Bruno Mars', tema:'rosa' },
-  { nome:'Undertale', disco:'Moldura Kawaii de Undertale (1).png', emblema:'Logo Pixel de Undertale com Doces.png', alt:'Undertale Soundtrack', tema:'undertale' },
+  { nome:'Death by Glamour - Toby Fox', disco:'Moldura Kawaii de Undertale (1).png', emblema:'Logo Pixel de Undertale com Doces.png', alt:'Death by Glamour, Toby Fox', tema:'undertale' },
   { nome:'Beyond the Way - Vivid BAD SQUAD', disco:'Emblema Neon Além do Caminho.png', emblema:'Logo Doce Além do Caminho.png', alt:'Beyond the Way, Vivid BAD SQUAD', tema:'rosa' },
-  { nome:'Giga - Bring It On', disco:'Medalhão Cósmico de Corações e Estrelas.png', emblema:'Emblema Giga de Doces Pastel.png', alt:'Giga, Bring It On', tema:'azul' },
+  { nome:'＋♂ - Giga', disco:'Medalhão Cósmico de Corações e Estrelas.png', emblema:'Emblema Giga de Doces Pastel.png', alt:'＋♂, Giga', tema:'azul' },
   { nome:'Bring It On - Giga (Anime)', disco:'Moldura Kawaii Amarela com Heróis Anime.webp', emblema:'Adesivo Kawaii Bring It On Giga.png', alt:'Bring It On, Giga', tema:'amarela' }
 ];
 const molduraMusica = document.getElementById('moldura-musica');
