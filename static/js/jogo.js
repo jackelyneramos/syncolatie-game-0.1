@@ -80,21 +80,41 @@ const camadasDeEntrada = {
   personalizar: ['', '.rodape-personagem,.voltar-carrossel,.seta-carrossel'],
   ranking: ['', '.ranking-painel,#voltar-ranking'],
   'config-dificuldade': ['#video-nivel', '#titulo-nivel'],
-  'config-musica': ['#video-nivel', '[data-musica],.config-voltar'],
+  'config-musica': ['#video-nivel', '#disco-musica,#confirmar-musica,#dica-musica,.seta-musica,.config-voltar'],
   'mapa-fases': ['#video-mapa-normal', '.mapa-titulo,.mapa-acoes button,.mapa-voltar'],
   jogo: ['', '']
 };
 let animacaoTela;
+let animacaoDisco;
+let animacaoPulso;
 
 function animarEntradaTela(nome) {
   animacaoTela?.revert();
   animacaoTela = null;
+  animacaoDisco?.kill(); animacaoDisco = null;
+  animacaoPulso?.kill(); animacaoPulso = null;
   if (!window.gsap || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const tela = document.querySelector('.tela.ativa');
   const [seletorFundo, seletorFrente] = camadasDeEntrada[nome] || [];
   if (!tela) return;
 
   const animacao = animacaoTela = gsap.timeline();
+  if (nome === 'config-musica') {
+    const disco = tela.querySelector('#disco-musica');
+    const logo = tela.querySelector('#confirmar-musica');
+    animacao.fromTo(tela.querySelector('#fundo-musica'), { opacity:0 }, { opacity:1, duration:.7, ease:'power2.out' }, 0);
+    animacao.fromTo(disco, { y:34, scale:.72, opacity:0, filter:'blur(8px)' }, { y:0, scale:1, opacity:1, filter:'blur(0px)', duration:.78, ease:'back.out(1.35)' }, 0);
+    animacao.fromTo(logo, { y:52, scale:.68, opacity:0 }, { y:0, scale:1, opacity:1, duration:.72, ease:'back.out(1.6)' }, .24);
+    animacao.fromTo(tela.querySelectorAll('#dica-musica,.seta-musica,.config-voltar'), { y:16, opacity:0 }, { y:0, opacity:1, duration:.4, stagger:.06, ease:'power2.out' }, .48);
+    animacaoDisco = gsap.to(disco, { rotation:360, duration:8, ease:'none', repeat:-1, transformOrigin:'50% 50%' });
+    const duracaoBatida = 60 / 128;
+    const duracaoPulso = .11;
+    animacaoPulso = gsap.timeline({ repeat:-1, delay:.78 })
+      .to(disco, { scale:1.06, duration:duracaoPulso, ease:'power1.out' })
+      .to(disco, { scale:1, duration:duracaoPulso, ease:'power1.in' })
+      .to({}, { duration:duracaoBatida - duracaoPulso * 2 });
+    return;
+  }
   if (seletorFundo) {
     animacao.fromTo(tela.querySelectorAll(seletorFundo),
       { scale: 1.13, xPercent: -2 }, { scale: 1, xPercent: 0, duration: 1.1, ease: 'power3.out' }, 0);
@@ -175,6 +195,12 @@ if (videoCenario) {
 }
 
 function aplicarTela(nome) {
+  if (atual === 'config-musica' && nome !== 'config-musica') {
+    animacaoTela?.revert(); animacaoTela = null;
+    animacaoDisco?.kill(); animacaoDisco = null;
+  animacaoPulso?.kill(); animacaoPulso = null;
+    if (window.gsap) gsap.set(telaConfig.querySelectorAll('#fundo-musica,#disco-musica,#confirmar-musica,#dica-musica,.seta-musica,.config-voltar'), { clearProps:'all' });
+  }
   atual = nome;
   telaInicial.classList.toggle('ativa', nome === 'inicial');
   telaPers.classList.toggle('ativa', nome === 'personalizar');
@@ -192,6 +218,7 @@ const cortinaEsquerda = cortinaCinema.querySelector('.cortina-esquerda');
 const cortinaDireita = cortinaCinema.querySelector('.cortina-direita');
 let transicaoCinemaAtiva = false, proximaTelaPendente = null;
 function irPara(nome) {
+  if (transicaoMusicaAtiva) return;
   if (transicaoCinemaAtiva) { proximaTelaPendente = nome; return; }
   if (nome === atual) return;
   const movimentoReduzido = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -201,13 +228,27 @@ function irPara(nome) {
   gsap.set(cortinaCinema, { autoAlpha:1 });
   gsap.set(cortinaEsquerda, { xPercent:-100 });
   gsap.set(cortinaDireita, { xPercent:100 });
-  gsap.timeline({ onComplete:() => {
+  const saindoDaMusica = atual === 'config-musica';
+  const confirmandoMusica = saindoDaMusica && nome === 'config-dificuldade';
+  const transicao = gsap.timeline({ onComplete:() => {
     gsap.set(cortinaCinema, { autoAlpha:0 });
     cortinaCinema.style.pointerEvents = 'none';
     transicaoCinemaAtiva = false;
     if (proximaTelaPendente) { const destino = proximaTelaPendente; proximaTelaPendente = null; irPara(destino); }
-  }})
-    .to(cortinaEsquerda, { xPercent:1, duration:.48, ease:'power4.in' })
+  }});
+  if (saindoDaMusica) {
+    animacaoDisco?.kill(); animacaoDisco = null;
+    animacaoPulso?.kill(); animacaoPulso = null;
+    if (confirmandoMusica) {
+      const disco = telaConfig.querySelector('#disco-musica');
+      transicao.to(disco, { transformPerspective:1100, z:170, scale:1.14, rotationX:-14, duration:.28, ease:'power2.in' }, 0)
+        .to(disco, { z:-420, scale:.025, rotationX:58, rotationY:42, rotation:'+=720', opacity:0, duration:.52, ease:'power4.in' }, .22);
+      transicao.to(telaConfig.querySelectorAll('#confirmar-musica,#dica-musica,.seta-musica,.config-voltar'), { opacity:0, duration:.2, ease:'power2.in' }, 0);
+    } else {
+      transicao.to(telaConfig.querySelectorAll('#disco-musica,#confirmar-musica,#dica-musica,.seta-musica,.config-voltar'), { opacity:0, duration:.22, ease:'power2.out' }, 0);
+    }
+  }
+  transicao.to(cortinaEsquerda, { xPercent:1, duration:.48, ease:'power4.in' })
     .to(cortinaDireita, { xPercent:-1, duration:.48, ease:'power4.in' }, '<')
     .call(() => aplicarTela(nome))
     .to({}, { duration:.08 })
@@ -217,7 +258,7 @@ function irPara(nome) {
 
 // ===== Tela inicial =====
 const botoesInicio = [
-  criarZona(telaInicial, INICIAL.jogar, 'Jogar', () => irPara('config-dificuldade')),
+  criarZona(telaInicial, INICIAL.jogar, 'Jogar', () => irPara('config-musica')),
   criarZona(telaInicial, INICIAL.ranking, 'Ranking', () => irPara('ranking')),
   criarZona(telaInicial, INICIAL.personalizar, 'Personalizar personagem', () => irPara('personalizar'))
 ];
@@ -458,12 +499,108 @@ document.querySelectorAll('[data-dificuldade]').forEach(botao => botao.addEventL
   bip(880);
   Corrida.configurar(dificuldadeEscolhida, musicaEscolhida); irPara('jogo');
 }));
-document.querySelectorAll('[data-musica]').forEach(botao => botao.addEventListener('click', () => {
-  musicaEscolhida = Number(botao.dataset.musica);
-  telaConfig.querySelectorAll('[data-musica]').forEach(b => b.classList.toggle('selecionada', b === botao));
-  bip(1040); irPara('mapa-fases');
-}));document.querySelector('.config-voltar').addEventListener('click', () => { bip(650);
-  if (atual === 'config-musica') irPara('mapa-fases'); else irPara('inicial');
+const MUSICAS_CARROSSEL = [
+  { nome:'Candy Pop - TWICE', disco:'Moldura Doce Candy Pop do TWICE.png', emblema:'Logo Kawaii Candy Pop com Morangos.png', alt:'Candy Pop, TWICE', tema:'twice' },
+  { nome:'APT - ROSÉ & Bruno Mars', disco:'discoapt.png', emblema:'Emblema Kawaii APT com Corações e Brilhos.png', alt:'APT, ROSÉ e Bruno Mars', tema:'rosa' },
+  { nome:'Undertale', disco:'Moldura Kawaii de Undertale (1).png', emblema:'Logo Pixel de Undertale com Doces.png', alt:'Undertale Soundtrack', tema:'undertale' },
+  { nome:'Beyond the Way - Vivid BAD SQUAD', disco:'Emblema Neon Além do Caminho.png', emblema:'Logo Doce Além do Caminho.png', alt:'Beyond the Way, Vivid BAD SQUAD', tema:'rosa' },
+  { nome:'Giga - Bring It On', disco:'Medalhão Cósmico de Corações e Estrelas.png', emblema:'Emblema Giga de Doces Pastel.png', alt:'Giga, Bring It On', tema:'azul' },
+  { nome:'Bring It On - Giga (Anime)', disco:'Moldura Kawaii Amarela com Heróis Anime.webp', emblema:'Adesivo Kawaii Bring It On Giga.png', alt:'Bring It On, Giga', tema:'amarela' }
+];
+const molduraMusica = document.getElementById('moldura-musica');
+const logoMusica = document.getElementById('logo-musica');
+const confirmarMusica = document.getElementById('confirmar-musica');
+let transicaoMusicaAtiva = false;
+function atualizarArteMusical(indice) {
+  musicaEscolhida = (indice + MUSICAS_CARROSSEL.length) % MUSICAS_CARROSSEL.length;
+  const faixa = MUSICAS_CARROSSEL[musicaEscolhida];
+  molduraMusica.src = 'img/' + encodeURIComponent(faixa.disco) + '?v=20261129-carousel-transition';
+  molduraMusica.alt = faixa.alt;
+  logoMusica.src = 'img/' + encodeURIComponent(faixa.emblema) + '?v=20261129-carousel-transition';
+  logoMusica.alt = faixa.alt;
+  confirmarMusica.setAttribute('aria-label', `Selecionar ${faixa.nome}`);
+  telaConfig.classList.toggle('tema-rosa', faixa.tema === 'rosa');
+  telaConfig.classList.toggle('musica-undertale', faixa.tema === 'undertale');
+  telaConfig.classList.toggle('musica-amarela', faixa.tema === 'amarela');
+}
+function mostrarMusica(indice, direcao = 1) {
+  if (transicaoMusicaAtiva) return;
+  const proximoIndice = (indice + MUSICAS_CARROSSEL.length) % MUSICAS_CARROSSEL.length;
+  if (!window.gsap || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    atualizarArteMusical(proximoIndice); bip(820); return;
+  }
+  transicaoMusicaAtiva = true;
+  telaConfig.style.pointerEvents = 'none';
+  const seletores = '#disco-musica,#confirmar-musica,#dica-musica,.seta-musica,.config-voltar';
+  const novos = telaConfig.querySelectorAll(seletores);
+  const antigos = document.createElement('div');
+  antigos.className = 'transicao-musica-saindo';
+  const fundoAntigo = document.createElement('div');
+  fundoAntigo.className = 'transicao-musica-fundo';
+  fundoAntigo.style.background = getComputedStyle(document.getElementById('fundo-musica')).background;
+  antigos.appendChild(fundoAntigo);
+  telaConfig.querySelectorAll(seletores).forEach(original => {
+    const copia = original.cloneNode(true);
+    const estilo = getComputedStyle(original);
+    copia.style.color = estilo.color;
+    copia.style.background = estilo.background;
+    copia.style.boxShadow = estilo.boxShadow;
+    copia.style.borderColor = estilo.borderColor;
+    antigos.appendChild(copia);
+  });
+  telaConfig.appendChild(antigos);
+  atualizarArteMusical(proximoIndice);
+  const fundoNovo = document.getElementById('fundo-musica');
+  gsap.set(novos, { x:direcao * 90, opacity:0 });
+  gsap.set(fundoNovo, { opacity:0 });
+  gsap.timeline({ onComplete:() => {
+    antigos.remove();
+    telaConfig.style.pointerEvents = '';
+    transicaoMusicaAtiva = false;
+  }})
+    .to(antigos.querySelectorAll(seletores), { x:-direcao * 90, opacity:0, duration:.48, stagger:.025, ease:'power2.in' }, 0)
+    .to(fundoAntigo, { opacity:0, duration:.42, ease:'power1.in' }, 0)
+    .to(novos, { x:0, opacity:1, duration:.48, stagger:.025, ease:'power3.out' }, 0)
+    .to(fundoNovo, { opacity:1, duration:.42, ease:'power2.out' }, 0);
+  bip(820);
+}document.getElementById('seta-musica-anterior').addEventListener('click', () => mostrarMusica(musicaEscolhida - 1, -1));
+document.getElementById('seta-musica-proxima').addEventListener('click', () => mostrarMusica(musicaEscolhida + 1, 1));
+function animarHoverLogo(ativo) {
+  if (!window.gsap || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  gsap.to(confirmarMusica, { scale:ativo ? 1.06 : 1, rotationZ:ativo ? 1.2 : 0, filter:ativo ? 'brightness(1.08) drop-shadow(0 10px 12px rgba(24,83,143,.35))' : 'drop-shadow(0 4px 7px rgba(24,83,143,.18))', duration:ativo ? .24 : .2, ease:ativo ? 'back.out(2)' : 'power2.out', overwrite:'auto' });
+}
+function moverComCursor(e) {
+  if (atual !== 'config-musica' || transicaoCinemaAtiva || e.pointerType !== 'mouse' || !window.gsap || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const caixa = telaConfig.getBoundingClientRect();
+  const x = ((e.clientX - caixa.left) / caixa.width - .5) * 2;
+  const y = ((e.clientY - caixa.top) / caixa.height - .5) * 2;
+  gsap.to('#fundo-musica, .transicao-musica-fundo', { x:-x * 14, y:-y * 9, scale:1.1, duration:.46, ease:'power2.out', overwrite:'auto' });
+  if (transicaoMusicaAtiva) return;
+  gsap.to('#disco-musica', { x:x * 13, y:y * 9, rotationY:x * 4, rotationX:-y * 3, duration:.34, ease:'power2.out', overwrite:'auto' });
+  gsap.to(confirmarMusica, { x:-x * 9, y:-y * 6, rotationY:-x * 2.5, rotationX:y * 1.8, duration:.4, ease:'power2.out', overwrite:'auto' });
+}
+function recentralizarComCursor() {
+  if (!window.gsap || window.matchMedia('(prefers-reduced-motion: reduce)').matches || transicaoCinemaAtiva) return;
+  gsap.to('#fundo-musica, .transicao-musica-fundo', { x:0, y:0, scale:1.08, duration:.55, ease:'power3.out', overwrite:'auto' });
+  if (transicaoMusicaAtiva) return;
+  gsap.to('#disco-musica', { x:0, y:0, rotationX:0, rotationY:0, duration:.48, ease:'power3.out', overwrite:'auto' });
+  gsap.to(confirmarMusica, { x:0, y:0, rotationX:0, rotationY:0, duration:.48, ease:'power3.out', overwrite:'auto' });
+}
+telaConfig.addEventListener('pointermove', moverComCursor);
+telaConfig.addEventListener('pointerleave', recentralizarComCursor);
+confirmarMusica.addEventListener('pointerenter', () => animarHoverLogo(true));
+confirmarMusica.addEventListener('pointerleave', () => animarHoverLogo(false));
+confirmarMusica.addEventListener('focus', () => animarHoverLogo(true));
+confirmarMusica.addEventListener('blur', () => animarHoverLogo(false));
+confirmarMusica.addEventListener('click', () => {
+  if (window.gsap && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    gsap.timeline({ onComplete:() => irPara('config-dificuldade') })
+      .to(confirmarMusica, { scale:.94, duration:.09, ease:'power2.in' })
+      .to(confirmarMusica, { scale:1.07, duration:.16, ease:'back.out(2)' })
+      .to(confirmarMusica, { scale:1, duration:.12, ease:'power2.out' });
+  } else irPara('config-dificuldade');
+});document.querySelector('.config-voltar').addEventListener('click', () => { bip(650);
+  if (atual === 'config-musica') irPara('inicial'); else if (atual === 'config-dificuldade') irPara('config-musica'); else irPara('inicial');
 });
 
 // ===== Teclado =====
@@ -472,7 +609,7 @@ document.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowDown') { idxInicio = (idxInicio + 1) % 3; marcarInicio(); bip(660); }
     else if (e.key === 'ArrowUp') { idxInicio = (idxInicio + 2) % 3; marcarInicio(); bip(660); }
     else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); botoesInicio[idxInicio].click(); }
-  } else if (atual === 'jogo') Corrida.tecla(e); else if (e.key === 'Escape' && (atual.startsWith('config-') || atual === 'mapa-fases')) { if (atual === 'config-musica') irPara('mapa-fases'); else if (atual === 'mapa-fases') irPara('config-dificuldade'); else irPara('inicial'); }
+  } else if (atual === 'config-musica' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); mostrarMusica(musicaEscolhida + (e.key === 'ArrowRight' ? 1 : -1), e.key === 'ArrowRight' ? 1 : -1); } else if (atual === 'jogo') Corrida.tecla(e); else if (e.key === 'Escape' && (atual.startsWith('config-') || atual === 'mapa-fases')) { if (atual === 'config-musica') irPara('inicial'); else if (atual === 'config-dificuldade') irPara('config-musica'); else if (atual === 'mapa-fases') irPara('config-dificuldade'); else irPara('inicial'); }
   else if (e.key === 'Escape') irPara('inicial');
 });
 

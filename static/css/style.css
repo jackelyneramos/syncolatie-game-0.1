@@ -480,3 +480,96 @@ body { display: flex; align-items: center; justify-content: center; }
 .cortina-esquerda { left:0; border-right:.45vmin solid rgba(255,255,255,.92); background:linear-gradient(90deg,#6bbdf5 0 32%,#ff80b6 32% 67%,#ffe16b 67% 100%); }
 .cortina-direita { right:0; border-left:.45vmin solid rgba(255,255,255,.92); background:linear-gradient(90deg,#ffe16b 0 33%,#ff80b6 33% 68%,#6bbdf5 68% 100%); }
 .cortina-cinema::after { content:""; position:absolute; inset:0; background:linear-gradient(180deg,rgba(255,255,255,.3),transparent 18% 82%,rgba(122,42,87,.18)); pointer-events:none; }
+
+/* Music carousel: revolving Candy Pop cover and clickable title. */
+#tela-config.escolha-musica { background:transparent !important; }
+#tela-config.escolha-musica.tema-rosa #fundo-musica { background:#f7b4d2 url("../img/fundorosamusica.png") center / 100% 100% no-repeat; }
+#tela-config.escolha-musica:is(.musica-undertale,.musica-amarela) #fundo-musica { background:#ffedb0 url("../img/fundoamarelomusica.png") center / 100% 100% no-repeat; }
+.transicao-musica-saindo { position:absolute; z-index:8; inset:0; pointer-events:none; }
+.transicao-musica-fundo { position:absolute; z-index:0; inset:0; }
+#fundo-musica { display:none; }
+#tela-config.escolha-musica #fundo-musica {
+  display:block; position:absolute; z-index:0; inset:0;
+  background:#b8e3ff url("../img/fundoazulmusica.png") center / 100% 100% no-repeat;
+  pointer-events:none; transform:scale(1.08); transform-origin:center; will-change:transform;
+}
+#tela-config.escolha-musica::before { display:none !important; }
+#tela-config.escolha-musica::after { content:none !important; display:none !important; }
+#tela-config.escolha-musica #video-nivel,
+#tela-config.escolha-musica #fundo-nivel,
+#tela-config.escolha-musica #titulo-nivel,
+#tela-config.escolha-musica #bolos-nivel { display:none; }
+#disco-musica, #confirmar-musica, #dica-musica, .seta-musica { display:none; }
+#tela-config.escolha-musica #disco-musica {
+  display:block; position:absolute; z-index:2; top:4%; left:0; right:0; margin-inline:auto;
+  width:min(50vw,74vh); height:74%; transform-style:preserve-3d;
+}
+#tela-config.escolha-musica #moldura-musica {
+  display:block; width:100%; height:100%; object-fit:contain;
+  filter:drop-shadow(0 .5vmin .7vmin rgba(22,92,158,.22)); pointer-events:none;
+}
+#tela-config.escolha-musica #confirmar-musica {
+  display:block; position:absolute; z-index:4; top:58%; left:0; right:0; margin-inline:auto;
+  width:min(70vw,100vh); height:31%; padding:0; border:0; border-radius:2vmin;
+  background:transparent; cursor:pointer; filter:drop-shadow(0 .3vmin .5vmin rgba(24,83,143,.18));
+}
+#tela-config.escolha-musica #logo-musica { display:block; width:100%; height:100%; object-fit:contain; pointer-events:none; }
+#tela-config.escolha-musica #dica-musica { display:block; position:absolute; z-index:4; top:90%; left:0; right:0; color:#145d9e; text-align:center; font:800 clamp(10px,1vw,15px)/1 system-ui,sans-serif; letter-spacing:.12em; text-shadow:0 1px #fff,0 0 6px #fff; pointer-events:none; }
+#tela-config.escolha-musica #confirmar-musica:focus-visible { outline:.45vmin solid #fff; outline-offset:.4vmin; }
+
+#tela-config.escolha-musica .seta-musica {
+  display:grid; position:absolute; z-index:5; top:45%; place-items:center;
+  width:clamp(56px,6vw,94px); height:clamp(56px,6vw,94px); padding:0;
+  border:3px solid #fff5ec; border-radius:50%; color:#1263a7;
+  background:linear-gradient(145deg,#f7fdff,#a8ddff 68%,#59a9ee);
+  box-shadow:0 .55vmin 0 #286fae,0 .8vmin 1.8vmin rgba(20,76,133,.3),inset 0 .35vmin .6vmin #fff;
+  cursor:pointer; transform:translateY(-50%); transition:filter .2s,box-shadow .2s;
+}
+#tela-config.escolha-musica.tema-rosa .seta-musica {
+  color:#a52460; background:linear-gradient(145deg,#fff5fb,#ffc1df 68%,#ee79b2);
+  box-shadow:0 .55vmin 0 #ae3b72,0 .8vmin 1.8vmin rgba(133,31,81,.28),inset 0 .35vmin .6vmin #fff;
+}
+#tela-config.escolha-musica.tema-rosa .seta-musica:hover,
+#tela-config.escolha-musica.tema-rosa .seta-musica:focus-visible { box-shadow:0 .35vmin 0 #ae3b72,0 1vmin 2vmin rgba(133,31,81,.38),inset 0 .35vmin .6vmin #fff; }
+#tela-config.escolha-musica.tema-rosa #dica-musica { color:#9b245b; }
+#tela-config.escolha-musica:is(.musica-undertale,.musica-amarela) .seta-musica {
+  color:#825000; background:linear-gradient(145deg,#fffbea,#ffe394 68%,#f0b832);
+  box-shadow:0 .55vmin 0 #a67618,0 .8vmin 1.8vmin rgba(113,77,9,.28),inset 0 .35vmin .6vmin #fff;
+}
+#tela-config.escolha-musica:is(.musica-undertale,.musica-amarela) .seta-musica:hover,
+#tela-config.escolha-musica:is(.musica-undertale,.musica-amarela) .seta-musica:focus-visible { box-shadow:0 .35vmin 0 #a67618,0 1vmin 2vmin rgba(113,77,9,.38),inset 0 .35vmin .6vmin #fff; }
+#tela-config.escolha-musica:is(.musica-undertale,.musica-amarela) #dica-musica { color:#76500d; }
+#tela-config.escolha-musica .seta-musica-anterior { left:4%; }
+#tela-config.escolha-musica .seta-musica-proxima { right:4%; }
+#tela-config.escolha-musica .seta-musica span { font:900 clamp(35px,4vw,64px)/.8 system-ui,sans-serif; text-shadow:0 2px #fff; }
+#tela-config.escolha-musica .seta-musica {
+  border:0; background:transparent; box-shadow:none; overflow:visible; appearance:none;
+}
+#tela-config.escolha-musica.tema-rosa .seta-musica,
+#tela-config.escolha-musica:is(.musica-undertale,.musica-amarela) .seta-musica { border:0; background:transparent; box-shadow:none; }
+#tela-config.escolha-musica .seta-musica::before { content:none; }
+#tela-config.escolha-musica .seta-musica img {
+  display:block; width:100%; height:100%; object-fit:contain;
+  filter:drop-shadow(0 .45vmin .55vmin rgba(24,83,143,.28));
+  transition:transform .22s cubic-bezier(.2,.8,.2,1),filter .22s ease;
+  transform-origin:center;
+}
+#tela-config.escolha-musica .seta-musica-anterior:hover img,
+#tela-config.escolha-musica .seta-musica-anterior:focus-visible img { transform:translateX(-.35em) scale(1.12) rotate(-5deg); }
+#tela-config.escolha-musica .seta-musica-proxima:hover img,
+#tela-config.escolha-musica .seta-musica-proxima:focus-visible img { transform:translateX(.35em) scale(1.12) rotate(5deg); }
+#tela-config.escolha-musica .seta-musica:active img { transform:scale(.88); filter:drop-shadow(0 .1vmin .2vmin rgba(24,83,143,.2)); transition-duration:.07s; }
+#tela-config.escolha-musica .seta-musica:hover,
+#tela-config.escolha-musica .seta-musica:focus-visible { filter:brightness(1.08); box-shadow:none; }
+#tela-config.escolha-musica.tema-rosa .seta-musica:hover,
+#tela-config.escolha-musica.tema-rosa .seta-musica:focus-visible,
+#tela-config.escolha-musica:is(.musica-undertale,.musica-amarela) .seta-musica:hover,
+#tela-config.escolha-musica:is(.musica-undertale,.musica-amarela) .seta-musica:focus-visible { box-shadow:none; }
+#tela-config.escolha-musica .seta-musica:focus-visible { outline:2px solid #fff; outline-offset:3px; }
+@media (max-width:650px) {
+  #tela-config.escolha-musica #disco-musica { top:7%; width:min(68vw,57vh); height:57%; }
+  #tela-config.escolha-musica #confirmar-musica { top:55%; width:94vw; height:29%; }
+  #tela-config.escolha-musica #dica-musica { top:85%; font-size:10px; }
+  #tela-config.escolha-musica .seta-musica-anterior { left:2%; }
+  #tela-config.escolha-musica .seta-musica-proxima { right:2%; }
+}

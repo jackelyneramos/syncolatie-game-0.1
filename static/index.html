@@ -4,24 +4,17 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Jogo</title>
-  <link rel="stylesheet" href="css/style.css?v=20261129-ranking-original">
+  <link rel="stylesheet" href="css/style.css?v=20261129-setas-sem-circulos">
   <link rel="preload" as="image" href="img/preparandoapartida.png">
   <style>
     #tela-personalizar { background-image:none !important; background-color:#24112d; }
       #tela-config { background-image:none; background-color:#f9b4d0; }
     #tela-config::before { content:""; display:block; inset:0; z-index:1; opacity:1; background:rgba(255,115,170,.22); animation:none; }
-    #tela-config.escolha-musica { background-position:center bottom; } #tela-config:not(.escolha-musica) [data-musica] { display:none; } #tela-config.escolha-musica [data-dificuldade] { display:none; }
-    .config-opcao { position:absolute; border:.45vmin solid transparent; border-radius:4%; background:transparent; cursor:pointer; transition:background .16s,border-color .16s,box-shadow .16s,transform .16s; }
     #video-nivel { position:absolute; inset:0; z-index:0; width:100%; height:100%; object-fit:cover; pointer-events:none; }
     #fundo-nivel { position:absolute; inset:0; z-index:1; width:100%; height:100%; object-fit:fill; pointer-events:none; }
     #titulo-nivel { position:absolute; z-index:2; left:17%; top:1%; width:66%; height:24%; object-fit:contain; pointer-events:none; }
-    #tela-config.escolha-musica #titulo-nivel { display:none; }
-    #tela-config.escolha-musica::after { content:"ESCOLHA A MUSICA"; position:absolute; z-index:3; top:17%; left:25%; width:50%; color:#9f244f; text-align:center; font:900 clamp(20px,3vw,46px) system-ui,sans-serif; text-shadow:0 2px #fff,0 0 8px #fff; pointer-events:none; }
-    .config-opcao[data-musica]:hover,.config-opcao[data-musica]:focus-visible,.config-opcao[data-musica].selecionada { outline:none; border-color:#ff398c; background:rgba(255,67,145,.16); box-shadow:0 0 2vmin #ff2585,inset 0 0 1.2vmin rgba(255,255,255,.55); transform:scale(1.025); }
     .config-voltar { position:absolute; left:4%; top:85%; width:12%; height:14%; border:0; border-radius:999px; background:transparent; cursor:pointer; }
     .config-voltar:hover,.config-voltar:focus-visible { outline:.4vmin solid #fff; box-shadow:0 0 2vmin #ff2585; }
-    #tela-config .config-opcao[data-musica] { z-index:2; }
-    .config-opcao[data-musica] span { display:block; margin-top:155%; color:#9f244f; text-align:center; font:900 clamp(13px,1.7vw,27px)/1 system-ui,sans-serif; text-shadow:0 2px #fff; pointer-events:none; }.disco-journey{left:19%;top:30%;width:21%;height:55%}.disco-dream{left:40%;top:30%;width:21%;height:55%}.disco-town{left:62%;top:30%;width:21%;height:55%}    #tela-fases { background-size:100% 100%; background-position:center; background-color:#f9b4d0; }
     #video-mapa-normal { position:absolute; inset:0; z-index:0; width:100%; height:100%; object-fit:cover; pointer-events:none; }
     #ponte-mapa-normal { position:absolute; z-index:2; left:-10%; bottom:-4%; width:120%; height:auto; pointer-events:none; }
     #tela-fases:not(.mapa-normal-ativo) #video-mapa-normal,#tela-fases:not(.mapa-normal-ativo) #ponte-mapa-normal { display:none; }
@@ -60,20 +53,23 @@
       <div class="mapa-titulo"></div>
       <div class="mapa-acoes">
         <button type="button" class="mapa-iniciar">INICIAR</button>
-        <button type="button" class="mapa-musica">ESCOLHER MÚSICA</button>
+        <button type="button" class="mapa-musica">ESCOLHER Mï¿½SICA</button>
       </div>
     </section>    <section class="tela" id="tela-config" aria-label="Escolher dificuldade e m?sica">
       <video id="video-nivel" src="img/syncolatie_fundo_bolos.mp4" autoplay muted loop playsinline preload="auto" aria-hidden="true"></video>
+      <div id="fundo-musica" aria-hidden="true"></div>
       <img id="fundo-nivel" src="img/fundoescolhernivel-overlay.png" alt="" />
       <img id="titulo-nivel" src="img/botaoescolhaadificuldade.png" alt="Escolha a dificuldade" />
+      <div id="disco-musica"><img id="moldura-musica" src="img/Moldura%20Doce%20Candy%20Pop%20do%20TWICE.png" alt="Capa Candy Pop do TWICE em uma moldura azul de bolo" /></div>
+      <button id="seta-musica-anterior" class="seta-musica seta-musica-anterior" type="button" aria-label="M&#250;sica anterior"><img src="img/seta_esquerda.png" alt="" aria-hidden="true" /></button>
+      <button id="confirmar-musica" type="button" aria-label="Selecionar Candy Pop, TWICE"><img id="logo-musica" src="img/Logo%20Kawaii%20Candy%20Pop%20com%20Morangos.png" alt="Candy Pop, TWICE" /></button>
+      <div id="dica-musica">CLIQUE PARA JOGAR</div>
+      <button id="seta-musica-proxima" class="seta-musica seta-musica-proxima" type="button" aria-label="Pr&#243;xima m&#250;sica"><img src="img/seta_direita.png" alt="" aria-hidden="true" /></button>
       <div id="bolos-nivel">
         <button class="bolo-facil" data-dificuldade="facil" aria-label="Dificuldade f&#225;cil"></button>
         <button class="bolo-normal" data-dificuldade="normal" aria-label="Dificuldade normal"></button>
         <button class="bolo-dificil" data-dificuldade="dificil" aria-label="Dificuldade dif&#237;cil"></button>
       </div>
-      <button class="config-opcao disco-journey" data-musica="0" aria-label="Sweet Journey"><span>Sweet Journey</span></button>
-      <button class="config-opcao disco-dream" data-musica="1" aria-label="Candy Dream"><span>Candy Dream</span></button>
-      <button class="config-opcao disco-town" data-musica="2" aria-label="Strawberry Town"><span>Strawberry Town</span></button>
       <button class="config-voltar" type="button" aria-label="Voltar"><img src="img/botaodevoltarescolherdificuldade.png" alt="" width="1774" height="887"><span>VOLTAR</span></button>
     </section>    <section class="tela" id="tela-jogo" aria-label="Jogo"><video id="video-jogo" src="img/fundo_janela.mp4" autoplay muted loop playsinline preload="auto" aria-hidden="true"></video><canvas id="cv-jogo" width="1672" height="941"></canvas>
       <div id="inicio-corrida" role="status" aria-label="Preparando a partida" hidden>
@@ -84,8 +80,8 @@
   </main>
   <script src="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/gsap.min.js"></script>
-  <script src="js/jogo.js?v=20261129-ranking"></script>
+  <script src="js/jogo.js?v=20261129-setas-sem-circulos"></script>
   <script src="js/personagens.js?v=20261124g"></script>
-  <script src="js/corrida.js?v=20261129z27"></script>
+  <script src="js/corrida.js?v=20261129-ponte-correndo"></script>
 </body>
 </html>
