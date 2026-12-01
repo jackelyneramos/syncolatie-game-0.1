@@ -50,7 +50,16 @@ const Corrida = (() => {
   const PERSONAGENS = {
     jacky: { pasta: 'jacky_sprites_png/quadro_uniforme', prefixo: 'jacky', idle: 1, run: [15, 16, 18, 20], kick: 22, hurt: 8, jump: 16 },
     chocospeed: { pasta: 'ChocoSpeed_sprites_png', prefixo: 'chocospeed', idle: 1, run: [8, 9, 10, 11], kick: 20, hurt: 32, jump: 15 },
-    champie: { pasta: 'Champie_sprites_png', prefixo: 'champie', idle: 1, run: [5, 6, 7, 8], kick: 26, hurt: 12, jump: 21 }
+    champie: {
+      diretorio: 'img', pasta: 'sprites_transparentes', prefixo: 'sprite',
+      idle: 1, run: [1, 2, 3, 4], kick: 22, hurt: 11, jump: 35,
+      animacoes: {
+        idle: [1, 14, 31, 32], run: [1, 2, 3, 4, 5, 6, 7],
+        kick: [18, 19, 21, 22, 23, 24, 25, 26, 33, 34],
+        hurt: [11, 12, 13, 27, 28], jump: [8, 9, 10, 17, 20, 29, 30, 35],
+        sleep: [15, 16]
+      }
+    }
   };
   function carregarImagemPose(cfg, n) {
     return new Promise(resolve => {
@@ -59,7 +68,7 @@ const Corrida = (() => {
       im.onerror = () => resolve(null);
       const nome = cfg.prefixo + '_' + String(n).padStart(2, '0') + '.png';
       const pasta = cfg.pasta.split('/').map(encodeURIComponent).join('/');
-      im.src = 'img/personagem/' + pasta + '/' + nome + '?v=20261123b';
+      im.src = (cfg.diretorio || 'img/personagem') + '/' + pasta + '/' + nome + '?v=20261201-champie-transparent';
     });
   }
   function prepararPose(im) {
@@ -115,7 +124,8 @@ const Corrida = (() => {
     const id = localStorage.getItem('personagemEscolhido') || 'jacky';
     if (poses && posesId === id) return Promise.resolve();
     const cfg = PERSONAGENS[id] || PERSONAGENS.jacky;
-    const numeros = [...new Set([cfg.idle, ...cfg.run, cfg.kick, cfg.hurt, cfg.jump])];
+    const quadrosAnimados = Object.values(cfg.animacoes || {}).flat();
+    const numeros = [...new Set([cfg.idle, ...cfg.run, cfg.kick, cfg.hurt, cfg.jump, ...quadrosAnimados])];
     return Promise.all(numeros.map(async n => [n, prepararPose(await carregarImagemPose(cfg, n))])).then(carregadas => {
       const frames = Object.fromEntries(carregadas.filter(([, im]) => im));
       const idle = frames[cfg.idle] || Object.values(frames)[0];
@@ -124,7 +134,8 @@ const Corrida = (() => {
         idle,
         run0: frames[cfg.run[0]] || idle, run1: frames[cfg.run[1]] || idle,
         run2: frames[cfg.run[2]] || idle, run3: frames[cfg.run[3]] || idle,
-        kick: frames[cfg.kick] || idle, hurt: frames[cfg.hurt] || idle, jump: frames[cfg.jump] || idle
+        kick: frames[cfg.kick] || idle, hurt: frames[cfg.hurt] || idle, jump: frames[cfg.jump] || idle,
+        animacoes: Object.fromEntries(Object.entries(cfg.animacoes || {}).map(([nome, ids]) => [nome, ids.map(id => frames[id]).filter(Boolean)]))
       };
       posesId = id;
     });
@@ -665,7 +676,7 @@ const Corrida = (() => {
     const segurandoRastro = rastroAtivo?.segurando && usarPadraoBringItOn();
     let nome, pulo = 0, dx = 0;
     if (fimTela) nome = fimTela.venceu ? 'jump' : 'hurt';
-    else if (pausado) nome = 'idle';
+    else if (pausado) nome = poses?.animacoes?.sleep?.length ? 'sleep' : 'idle';
     else if (segurandoRastro) {
       const balanco = Math.sin(t * Math.PI * 2 / periodoAnalisado) * 7;
       nome = rastroAtivo.lane ? 'jump' : 'kick';
@@ -677,7 +688,12 @@ const Corrida = (() => {
     else if (ataque.lane === 1 && dA >= 0 && dA < .45) { pulo = Math.sin(dA / .45 * Math.PI) * 190; nome = dA < .08 ? 'run3' : 'jump'; }
     else if (ataque.lane === 0 && dA >= 0 && dA < .26) { nome = 'kick'; dx = 22 * Math.sin(dA / .26 * Math.PI); }
     else nome = 'run' + (Math.floor(Math.max(0, t) * 12) % 4);
-    const im = poses && poses[nome]; if (!im) return;
+    const nomeAnimacao = nome.startsWith('run') ? 'run' : nome;
+    const sequencia = poses?.animacoes?.[nomeAnimacao];
+    const inicioAnimacao = nomeAnimacao === 'hurt' ? hurtT : (nomeAnimacao === 'kick' || nomeAnimacao === 'jump') ? ataque.t : 0;
+    const velocidadeAnimacao = nomeAnimacao === 'run' ? 14 : nomeAnimacao === 'idle' ? 2.5 : nomeAnimacao === 'sleep' ? 1.2 : nomeAnimacao === 'hurt' ? 12 : nomeAnimacao === 'jump' ? 10 : 18;
+    const quadroAnimacao = sequencia?.length ? Math.floor(Math.max(0, t - inicioAnimacao) * velocidadeAnimacao) % sequencia.length : 0;
+    const im = (sequencia?.length ? sequencia[quadroAnimacao] : null) || (poses && poses[nome]); if (!im) return;
     const baseH = poses.idle.naturalHeight || poses.idle.height, iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height;
     const esc = 330 / baseH, w = iw * esc, h = ih * esc;
     const quica = nome.startsWith('run') && ativo ? Math.abs(Math.sin(t * 12 * Math.PI / 2)) * 6 : 0;

@@ -318,6 +318,12 @@ body { display: flex; align-items: center; justify-content: center; }
 .bolo-facil { --posicao-card: left center; }
 .bolo-normal { --posicao-card: center; }
 .bolo-dificil { --posicao-card: right center; }
+#bolos-nivel .bolo-normal::before {
+  background: url("../img/Cart%C3%A3o%20Kawaii%20do%20Reino%20dos%20Bolos.png") center / 100% 100% no-repeat;
+}
+#bolos-nivel .bolo-dificil::before {
+  background: url("../img/Castelo%20de%20Doces_%20N%C3%ADvel%20Dif%C3%ADcil.png") center / 100% 100% no-repeat;
+}
 #bolos-nivel button:hover, #bolos-nivel button:focus-visible {
   z-index: 1;
 }

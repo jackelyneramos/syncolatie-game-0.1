@@ -1,16 +1,19 @@
 // Carrossel de personagens em artes completas.
 const PERSONAGENS_PRONTOS = [
-  { id:'kinho', nome:'Kinho', arquivo:'Kinho%20no%20Caf%C3%A9%20das%20Del%C3%ADcias.png', cor:'rgba(55, 45, 119, .74)', descricao:'Estilo g?tico, caf? e companhia felina.' },
   { id:'chocospeed', nome:'ChocoSpeed', arquivo:'ChocoSpeed%20no%20Reino%20dos%20Doces.webp', cor:'rgba(116, 27, 48, .75)', descricao:'Velocidade, chocolate e energia de sobra.' },
   { id:'grapies', nome:'Grapies', arquivo:'GRAPIES%20FULL%20AT.png', cor:'rgba(102, 24, 119, .76)', descricao:'Uma chef de visual roxo em um mundo de doces.' },
   { id:'champie', nome:'Champie', arquivo:'Champie%20no%20Pa%C3%ADs%20dos%20Doces.webp', cor:'rgba(175, 63, 124, .74)', descricao:'Do?ura, morangos e la?os azuis.' }
 ];
 const TELA_ESCOLHA = document.getElementById('tela-personalizar');
 const chaveEscolha = 'personagemEscolhido';
-let personagemEscolhido = localStorage.getItem(chaveEscolha) || 'kinho';
-if (personagemEscolhido === 'jacky') personagemEscolhido = 'kinho';
-let indicePersonagem = Math.max(0, PERSONAGENS_PRONTOS.findIndex(p => p.id === personagemEscolhido));
+let personagemEscolhido = localStorage.getItem(chaveEscolha) || PERSONAGENS_PRONTOS[0].id;
+if (!PERSONAGENS_PRONTOS.some(p => p.id === personagemEscolhido)) {
+  personagemEscolhido = PERSONAGENS_PRONTOS[0].id;
+  try { localStorage.setItem(chaveEscolha, personagemEscolhido); } catch (e) {}
+}
+let indicePersonagem = PERSONAGENS_PRONTOS.findIndex(p => p.id === personagemEscolhido);
 let idTransicao = 0;
+let animacaoCarrossel = null;
 
 TELA_ESCOLHA.replaceChildren();
 const arte = document.createElement('img');
@@ -50,30 +53,45 @@ function mostrarPersonagem(indice, direcao = 1, animar = true) {
   nome.textContent = p.nome;
   descricao.textContent = p.descricao;
   if (animar && window.gsap && !movimentoReduzido) {
+    animacaoCarrossel?.kill(); animacaoCarrossel = null;
     gsap.killTweensOf([arteAtiva, arteReserva, rodape]);
-    gsap.set(arteAtiva, { x:0, opacity:1, scale:1, filter:'blur(0px)' });
-    arteReserva.onload = () => {
-      if (chamada !== idTransicao || !arteReserva.naturalWidth) return;
-      gsap.set(arteReserva, { x:direcao * 105, opacity:0, scale:1.035, filter:'blur(8px)' });
-      gsap.timeline({ onComplete:() => {
-        arteAtiva.classList.remove('arte-visivel'); arteAtiva.classList.add('arte-oculta');
-        arteReserva.classList.remove('arte-oculta'); arteReserva.classList.add('arte-visivel');
-        gsap.set(arteAtiva, { x:0, opacity:0, scale:1, filter:'blur(0px)' });
-        [arteAtiva, arteReserva] = [arteReserva, arteAtiva];
-        arteAtiva.onload = null;
-      }})
-        .to(arteAtiva, { x:direcao * -105, opacity:0, scale:.985, filter:'blur(5px)', duration:.58, ease:'power3.inOut' }, 0)
-        .to(arteReserva, { x:0, opacity:1, scale:1, filter:'blur(0px)', duration:.68, ease:'power3.inOut' }, 0);
+    const saida = arteAtiva, entrada = arteReserva;
+    saida.onload = saida.onerror = entrada.onload = entrada.onerror = null;
+    saida.classList.add('arte-visivel'); saida.classList.remove('arte-oculta');
+    entrada.classList.add('arte-oculta'); entrada.classList.remove('arte-visivel');
+    gsap.set(saida, { x:0, opacity:1, scale:1, filter:'blur(0px)' });
+    gsap.set(entrada, { x:0, opacity:0, scale:1, filter:'blur(0px)' });
+    const iniciarTransicao = () => {
+      if (chamada !== idTransicao || entrada !== arteReserva || !entrada.naturalWidth) return;
+      entrada.onload = entrada.onerror = null;
+      gsap.set(entrada, { x:direcao * 105, opacity:0, scale:1.035, filter:'blur(8px)' });
+      animacaoCarrossel = gsap.timeline({ onComplete:() => {
+        if (chamada !== idTransicao) return;
+        saida.classList.remove('arte-visivel'); saida.classList.add('arte-oculta');
+        entrada.classList.remove('arte-oculta'); entrada.classList.add('arte-visivel');
+        gsap.set(saida, { x:0, opacity:0, scale:1, filter:'blur(0px)' });
+        [arteAtiva, arteReserva] = [entrada, saida];
+        animacaoCarrossel = null;
+      }});
+      animacaoCarrossel
+        .to(saida, { x:direcao * -105, opacity:0, scale:.985, filter:'blur(5px)', duration:.58, ease:'power3.inOut' }, 0)
+        .to(entrada, { x:0, opacity:1, scale:1, filter:'blur(0px)', duration:.68, ease:'power3.inOut' }, 0);
     };
-    arteReserva.onerror = () => { if (chamada === idTransicao) arteReserva.onload = null; };
-    arteReserva.src = srcArte;
-    if (arteReserva.complete && arteReserva.naturalWidth) arteReserva.onload();
+    entrada.onload = iniciarTransicao;
+    entrada.onerror = () => { if (chamada === idTransicao) { entrada.onload = entrada.onerror = null; gsap.set(saida, { x:0, opacity:1, scale:1, filter:'blur(0px)' }); } };
+    entrada.src = srcArte;
+    if (entrada.complete && entrada.naturalWidth) iniciarTransicao();
     gsap.fromTo(rodape, { y:14, opacity:.72 }, { y:0, opacity:1, duration:.42, ease:'power2.out', overwrite:'auto' });
   } else {
+    animacaoCarrossel?.kill(); animacaoCarrossel = null;
+    idTransicao++;
+    arteAtiva.onload = arteAtiva.onerror = arteReserva.onload = arteReserva.onerror = null;
+    if (window.gsap) gsap.killTweensOf([arteAtiva, arteReserva, rodape]);
     arteAtiva.src = srcArte;
     arteReserva.src = srcArte;
     arteAtiva.classList.add('arte-visivel'); arteAtiva.classList.remove('arte-oculta');
     arteReserva.classList.add('arte-oculta'); arteReserva.classList.remove('arte-visivel');
+    if (window.gsap) gsap.set([arteAtiva, arteReserva], { clearProps:'all' });
   }
 }
 function mudarPersonagem(direcao) { bip(820); mostrarPersonagem(indicePersonagem + direcao, direcao, true); }
