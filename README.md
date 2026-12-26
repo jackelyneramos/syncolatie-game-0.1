@@ -1,6 +1,10 @@
-# Jogo (inspirado em Muse Dash)
+# Syncolatie Game | Protótipo de jogo rítmico 2D
 
-Tela inicial + tela de personalizar personagem montada por camadas.
+Projeto experimental de jogo para navegador, com personalização de personagens por camadas, mapas, controles em duas pistas e servidor local em Python.
+
+**Tecnologias:** JavaScript, HTML, CSS e Python 3.
+
+Projeto de aprendizagem com inspiração no gênero de jogos rítmicos.
 
 ## Como rodar
 1. Instale o Python 3 (não precisa instalar mais nada).
